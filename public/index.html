@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101722">
-<title>EMPIRE FRONT</title>
+<title>WORLD WAR | جنگ جهانی</title>
 
 <style>
 :root {
@@ -239,15 +239,6 @@ button:disabled {
   font-size: 12px;
 }
 
-.code {
-  font-size: 27px;
-  color: var(--gold);
-  font-weight: bold;
-  letter-spacing: 4px;
-  direction: ltr;
-  margin: 7px 0;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -259,19 +250,6 @@ button:disabled {
   border: 0;
   border-top: 1px solid var(--line);
   margin: 19px 0;
-}
-
-.status-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  background: var(--green);
-  border-radius: 50%;
-  margin-left: 5px;
-}
-
-.status-off {
-  background: var(--red);
 }
 
 footer {
@@ -300,19 +278,18 @@ footer {
 <body>
 
 <header>
-  <div class="logo">EMPIRE <span>FRONT</span></div>
-  <p>جهان در انتظار فرمانروایی توست</p>
+  <div class="logo">WORLD <span>WAR</span></div>
+  <p>جنگ جهانی؛ جهان در انتظار فرمانروایی توست</p>
 </header>
 
 <main>
 
-<!-- صفحه اصلی -->
 <section class="panel" id="welcome">
 
   <h2>ورود به جهان بازی</h2>
 
   <p class="muted">
-    به EMPIRE FRONT خوش آمدی.
+    به WORLD WAR خوش آمدی.
     یک کشور انتخاب کن، اقتصاد خودت را بساز
     و برای پیروزی در رقابت جهانی آماده شو.
   </p>
@@ -346,8 +323,6 @@ footer {
 
 </section>
 
-
-<!-- تنظیمات ساخت لابی -->
 <section class="panel hidden" id="createBox">
 
   <h2>تنظیمات لابی جدید</h2>
@@ -375,8 +350,6 @@ footer {
 
 </section>
 
-
-<!-- صفحه لابی -->
 <section class="panel hidden" id="gameBox">
 
   <div class="row">
@@ -444,8 +417,6 @@ footer {
 
 </section>
 
-
-<!-- داشبورد کشور -->
 <section class="panel hidden" id="dashboard">
 
   <h2>داشبورد محرمانه کشور من</h2>
@@ -520,9 +491,8 @@ footer {
 </main>
 
 <footer>
-  EMPIRE FRONT — نسخه آزمایشی چندنفره
+  WORLD WAR — بازی استراتژیک آنلاین
 </footer>
-
 
 <script src="/socket.io/socket.io.js"></script>
 
@@ -690,7 +660,6 @@ socket.on('connect_error', () => {
   showMessage('welcomeMsg', 'اتصال به سرور برقرار نشد.');
 });
 
-// دریافت اطلاعات عمومی لابی
 socket.on('roomState', updatedRoom => {
   if (room && room.code === updatedRoom.code) {
     room = updatedRoom;
@@ -698,7 +667,6 @@ socket.on('roomState', updatedRoom => {
   }
 });
 
-// دریافت اطلاعات محرمانه کشور
 socket.on('privateState', privateData => {
   myPrivate = privateData;
   myCountry = privateData.country;
@@ -898,7 +866,6 @@ function copyCode() {
   }
 }
 
-// اتصال دکمه‌ها
 $('showCreateBtn').addEventListener('click', showCreate);
 $('showJoinBtn').addEventListener('click', showJoin);
 $('joinBtn').addEventListener('click', joinLobby);

@@ -1,483 +1,514 @@
 
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const crypto = require('crypto');
-const path = require('path');
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const { Pool } = require("pg");
+const crypto = require("crypto");
+const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
-app.get('/health', (_req, res) => {
-  res.json({
-    ok: true,
-    game: 'EMPIRE FRONT'
-  });
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL
+    ? { rejectUnauthorized: false }
+    : false
 });
 
-// فهرست کشورهای قابل انتخاب
-const countries = [
-  ['ایران','🇮🇷'],['آمریکا','🇺🇸'],['روسیه','🇷🇺'],
-  ['چین','🇨🇳'],['آلمان','🇩🇪'],['فرانسه','🇫🇷'],
-  ['بریتانیا','🇬🇧'],['ژاپن','🇯🇵'],['ترکیه','🇹🇷'],
-  ['هند','🇮🇳'],['پاکستان','🇵🇰'],['افغانستان','🇦🇫'],
-  ['عراق','🇮🇶'],['عربستان','🇸🇦'],['مصر','🇪🇬'],
-  ['برزیل','🇧🇷'],['کانادا','🇨🇦'],['استرالیا','🇦🇺'],
-  ['ایتالیا','🇮🇹'],['اسپانیا','🇪🇸'],['اوکراین','🇺🇦'],
-  ['لهستان','🇵🇱'],['کره جنوبی','🇰🇷'],['اندونزی','🇮🇩'],
-  ['مکزیک','🇲🇽'],['آرژانتین','🇦🇷'],
-  ['آفریقای جنوبی','🇿🇦'],['نروژ','🇳🇴'],
-  ['سوئد','🇸🇪'],['فنلاند','🇫🇮'],['یونان','🇬🇷'],
-  ['هلند','🇳🇱'],['سوئیس','🇨🇭'],['نیجریه','🇳🇬'],
-  ['اتیوپی','🇪🇹'],['مراکش','🇲🇦'],['تایلند','🇹🇭'],
-  ['ویتنام','🇻🇳'],['نیوزیلند','🇳🇿'],['شیلی','🇨🇱'],
-  ['کلمبیا','🇨🇴'],['پرتغال','🇵🇹'],['رومانی','🇷🇴'],
-  ['بلژیک','🇧🇪'],['اتریش','🇦🇹'],['کره شمالی','🇰🇵'],
-  ['سوریه','🇸🇾'],['اردن','🇯🇴'],['امارات','🇦🇪'],
-  ['قطر','🇶🇦']
-].map(([name, flag]) => ({ name, flag }));
+const COUNTRIES = [
+  ["IR","ایران","🇮🇷"],["US","آمریکا","🇺🇸"],
+  ["RU","روسیه","🇷🇺"],["CN","چین","🇨🇳"],
+  ["GB","بریتانیا","🇬🇧"],["FR","فرانسه","🇫🇷"],
+  ["DE","آلمان","🇩🇪"],["TR","ترکیه","🇹🇷"],
+  ["SA","عربستان","🇸🇦"],["IQ","عراق","🇮🇶"],
+  ["AF","افغانستان","🇦🇫"],["PK","پاکستان","🇵🇰"],
+  ["IN","هند","🇮🇳"],["JP","ژاپن","🇯🇵"],
+  ["KR","کره جنوبی","🇰🇷"],["BR","برزیل","🇧🇷"],
+  ["CA","کانادا","🇨🇦"],["AU","استرالیا","🇦🇺"],
+  ["IT","ایتالیا","🇮🇹"],["ES","اسپانیا","🇪🇸"],
+  ["UA","اوکراین","🇺🇦"],["PL","لهستان","🇵🇱"],
+  ["EG","مصر","🇪🇬"],["ZA","آفریقای جنوبی","🇿🇦"],
+  ["MX","مکزیک","🇲🇽"],["AR","آرژانتین","🇦🇷"],
+  ["ID","اندونزی","🇮🇩"],["TH","تایلند","🇹🇭"],
+  ["VN","ویتنام","🇻🇳"],["MY","مالزی","🇲🇾"],
+  ["SE","سوئد","🇸🇪"],["NO","نروژ","🇳🇴"],
+  ["FI","فنلاند","🇫🇮"],["NL","هلند","🇳🇱"],
+  ["BE","بلژیک","🇧🇪"],["CH","سوئیس","🇨🇭"],
+  ["AT","اتریش","🇦🇹"],["GR","یونان","🇬🇷"],
+  ["PT","پرتغال","🇵🇹"],["RO","رومانی","🇷🇴"],
+  ["KZ","قزاقستان","🇰🇿"],["UZ","ازبکستان","🇺🇿"],
+  ["AZ","آذربایجان","🇦🇿"],["GE","گرجستان","🇬🇪"],
+  ["SY","سوریه","🇸🇾"],["LB","لبنان","🇱🇧"],
+  ["JO","اردن","🇯🇴"],["QA","قطر","🇶🇦"],
+  ["AE","امارات","🇦🇪"],["NZ","نیوزیلند","🇳🇿"]
+].map(([id,name,flag]) => ({id,name,flag}));
 
 const rooms = new Map();
 const socketPlayers = new Map();
 
-function clean(value, max = 24) {
-  return String(value || '').trim().slice(0, max);
-}
-
 function makeCode() {
-  return crypto.randomBytes(3).toString('hex').toUpperCase();
+  return crypto.randomBytes(3).toString("hex").toUpperCase();
 }
 
-function findPlayer(room, playerId) {
-  return room.players.get(playerId);
+function makeId() {
+  return crypto.randomUUID();
 }
 
-// اطلاعات عمومی لابی
-// منابع و دارایی‌های خصوصی در این بخش قرار نمی‌گیرند.
+function safeNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+async function initializeDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS players (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS rooms (
+      code TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      capacity INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS room_players (
+      room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+      player_id TEXT NOT NULL REFERENCES players(id),
+      country_id TEXT,
+      data JSONB NOT NULL DEFAULT '{}'::jsonb,
+      PRIMARY KEY(room_code, player_id)
+    );
+  `);
+
+  const savedRooms = await pool.query(
+    "SELECT * FROM rooms"
+  );
+
+  for (const row of savedRooms.rows) {
+    const savedPlayers = await pool.query(
+      "SELECT * FROM room_players WHERE room_code=$1",
+      [row.code]
+    );
+
+    rooms.set(row.code, {
+      code: row.code,
+      ownerId: row.owner_id,
+      capacity: row.capacity,
+      status: row.status,
+      players: new Map(
+        savedPlayers.rows.map(p => [
+          p.player_id,
+          {
+            id: p.player_id,
+            countryId: p.country_id,
+            socketId: null,
+            data: p.data || {}
+          }
+        ])
+      )
+    });
+  }
+
+  console.log("WORLD WAR database initialized.");
+}
+
+async function saveRoom(room) {
+  await pool.query(
+    `INSERT INTO rooms(code,owner_id,capacity,status)
+     VALUES($1,$2,$3,$4)
+     ON CONFLICT(code) DO UPDATE SET
+     owner_id=EXCLUDED.owner_id,
+     capacity=EXCLUDED.capacity,
+     status=EXCLUDED.status`,
+    [room.code, room.ownerId, room.capacity, room.status]
+  );
+
+  for (const player of room.players.values()) {
+    await pool.query(
+      `INSERT INTO room_players(room_code,player_id,country_id,data)
+       VALUES($1,$2,$3,$4)
+       ON CONFLICT(room_code,player_id) DO UPDATE SET
+       country_id=EXCLUDED.country_id,
+       data=EXCLUDED.data`,
+      [
+        room.code,
+        player.id,
+        player.countryId,
+        JSON.stringify(player.data)
+      ]
+    );
+  }
+}
+
+function createPlayerData() {
+  return {
+    money: 500,
+    population: 10,
+    housing: 20,
+    food: 100,
+    happiness: 70,
+    resources: {
+      wood: 100,
+      stone: 80,
+      wheat: 100,
+      iron: 0,
+      gold: 100,
+      copper: 0,
+      coal: 0,
+      oil: 0
+    },
+    buildings: {
+      farms: 0,
+      lumbermills: 0,
+      mines: 0,
+      houses: 0
+    },
+    era: 1,
+    technology: 1
+  };
+}
+
 function publicRoom(room) {
   return {
     code: room.code,
-    name: room.name,
     capacity: room.capacity,
-    started: room.started,
-    players: [...room.players.values()].map(player => ({
-      name: player.name,
-      country: player.country
+    status: room.status,
+    ownerId: room.ownerId,
+    players: [...room.players.values()].map(p => ({
+      id: p.id,
+      countryId: p.countryId,
+      country: COUNTRIES.find(c => c.id === p.countryId) || null
     }))
   };
 }
 
-// اطلاعات خصوصی فقط برای صاحب همان کشور
-function sendPrivate(socket, player) {
-  if (!socket || !player) return;
-
-  socket.emit('privateState', {
-    country: player.country,
-    resources: { ...player.resources },
-    population: player.population,
-    housing: player.housing,
-    buildings: [...player.buildings],
-    money: player.money
-  });
-}
-
-// به‌روزرسانی لابی و اطلاعات خصوصی بازیکنان
-function refreshRoom(room) {
-  io.to(room.code).emit('roomState', publicRoom(room));
-
+function sendPrivateStates(room) {
   for (const player of room.players.values()) {
-    const playerSocket = player.socketId
-      ? io.sockets.sockets.get(player.socketId)
-      : null;
+    if (!player.socketId) continue;
 
-    sendPrivate(playerSocket, player);
-  }
-}
-
-function reply(ack, ok, message, extra = {}) {
-  if (typeof ack === 'function') {
-    ack({
-      ok,
-      message,
-      ...extra
+    io.to(player.socketId).emit("privateState", {
+      playerId: player.id,
+      country: COUNTRIES.find(c => c.id === player.countryId) || null,
+      ...player.data
     });
   }
 }
 
-io.on('connection', socket => {
+function refreshRoom(room) {
+  io.to(room.code).emit("roomState", publicRoom(room));
+  sendPrivateStates(room);
+}
 
-  // ساخت لابی جدید
-  socket.on('createLobby', (
-    { playerId, playerName, lobbyName, capacity },
-    ack
-  ) => {
+async function getPlayer(id, name) {
+  let result = await pool.query(
+    "SELECT * FROM players WHERE id=$1",
+    [id]
+  );
 
-    playerId = clean(playerId, 80);
-    playerName = clean(playerName, 24);
-    lobbyName = clean(lobbyName, 32) || 'جهان جدید';
-
-    capacity = Math.max(
-      2,
-      Math.min(50, Number(capacity) || 10)
+  if (result.rows.length) {
+    await pool.query(
+      "UPDATE players SET name=$1 WHERE id=$2",
+      [name, id]
     );
+    return id;
+  }
 
-    if (!playerId || !playerName) {
-      return reply(ack, false, 'نام بازیکن معتبر نیست.');
-    }
+  await pool.query(
+    "INSERT INTO players(id,name) VALUES($1,$2)",
+    [id, name]
+  );
 
-    let code;
+  return id;
+}
 
-    do {
-      code = makeCode();
-    } while (rooms.has(code));
+io.on("connection", socket => {
+  socket.on("createLobby", async (payload = {}, callback = () => {}) => {
+    try {
+      const name = String(payload.name || "").trim().slice(0, 20);
+      const capacity = safeNumber(payload.capacity, 10);
 
-    const room = {
-      code,
-      name: lobbyName,
-      capacity,
-      ownerId: playerId,
-      started: false,
-      players: new Map()
-    };
+      if (!name) return callback({error:"نام بازیکن را وارد کن."});
+      if (![2,5,10,20,30,50].includes(capacity))
+        return callback({error:"ظرفیت نامعتبر است."});
 
-    const player = {
-      id: playerId,
-      name: playerName,
-      country: null,
-      socketId: socket.id,
+      const playerId = makeId();
+      await getPlayer(playerId, name);
 
-      money: 500,
-      population: 10,
-      housing: 20,
+      let code;
+      do {
+        code = makeCode();
+      } while (rooms.has(code));
 
-      resources: {
-        wood: 100,
-        stone: 80,
-        wheat: 100,
-        iron: 0,
-        gold: 100
-      },
-
-      buildings: []
-    };
-
-    room.players.set(playerId, player);
-    rooms.set(code, room);
-
-    socket.join(code);
-    socketPlayers.set(socket.id, {
-      code,
-      playerId
-    });
-
-    refreshRoom(room);
-
-    reply(ack, true, 'لابی ساخته شد.', {
-      code,
-      room: publicRoom(room)
-    });
-  });
-
-  // ورود به لابی
-  socket.on('joinLobby', (
-    { code, playerId, playerName },
-    ack
-  ) => {
-
-    code = clean(code, 12).toUpperCase();
-    playerId = clean(playerId, 80);
-    playerName = clean(playerName, 24);
-
-    const room = rooms.get(code);
-
-    if (!room) {
-      return reply(ack, false, 'این کد لابی پیدا نشد.');
-    }
-
-    if (!playerId || !playerName) {
-      return reply(ack, false, 'نام بازیکن معتبر نیست.');
-    }
-
-    if (room.started) {
-      return reply(ack, false, 'این مسابقه قبلاً شروع شده است.');
-    }
-
-    let player = findPlayer(room, playerId);
-
-    if (!player && room.players.size >= room.capacity) {
-      return reply(ack, false, 'ظرفیت لابی تکمیل است.');
-    }
-
-    if (!player) {
-      player = {
-        id: playerId,
-        name: playerName,
-        country: null,
-        socketId: socket.id,
-
-        money: 500,
-        population: 10,
-        housing: 20,
-
-        resources: {
-          wood: 100,
-          stone: 80,
-          wheat: 100,
-          iron: 0,
-          gold: 100
-        },
-
-        buildings: []
+      const room = {
+        code,
+        ownerId: playerId,
+        capacity,
+        status: "waiting",
+        players: new Map()
       };
 
-      room.players.set(playerId, player);
-    } else {
-      player.socketId = socket.id;
-      player.name = playerName;
+      room.players.set(playerId, {
+        id: playerId,
+        countryId: null,
+        socketId: socket.id,
+        data: createPlayerData()
+      });
+
+      rooms.set(code, room);
+      socket.join(code);
+      socketPlayers.set(socket.id, {playerId, roomCode:code});
+
+      await saveRoom(room);
+      refreshRoom(room);
+
+      callback({ok:true, code, playerId});
+    } catch (error) {
+      console.error(error);
+      callback({error:"ساخت لابی ناموفق بود."});
     }
-
-    socket.join(code);
-
-    socketPlayers.set(socket.id, {
-      code,
-      playerId
-    });
-
-    refreshRoom(room);
-
-    reply(ack, true, 'وارد لابی شدی.', {
-      code,
-      room: publicRoom(room)
-    });
   });
 
-  // انتخاب کشور
-  socket.on('chooseCountry', ({ country }, ack) => {
+  socket.on("joinLobby", async (payload = {}, callback = () => {}) => {
+    try {
+      const code = String(payload.code || "").trim().toUpperCase();
+      const name = String(payload.name || "").trim().slice(0,20);
+      const room = rooms.get(code);
 
-    const link = socketPlayers.get(socket.id);
-    const room = link && rooms.get(link.code);
-    const player = room && findPlayer(room, link.playerId);
+      if (!name) return callback({error:"نام بازیکن را وارد کن."});
+      if (!room) return callback({error:"لابی پیدا نشد."});
+      if (room.status !== "waiting")
+        return callback({error:"بازی شروع شده است."});
+      if (room.players.size >= room.capacity)
+        return callback({error:"لابی پر است."});
 
-    if (!room || !player) {
-      return reply(ack, false, 'ابتدا وارد لابی شو.');
+      const playerId = makeId();
+      await getPlayer(playerId, name);
+
+      room.players.set(playerId, {
+        id: playerId,
+        countryId: null,
+        socketId: socket.id,
+        data: createPlayerData()
+      });
+
+      socket.join(code);
+      socketPlayers.set(socket.id, {playerId, roomCode:code});
+
+      await saveRoom(room);
+      refreshRoom(room);
+
+      callback({ok:true, code, playerId});
+    } catch (error) {
+      console.error(error);
+      callback({error:"ورود به لابی ناموفق بود."});
     }
-
-    if (room.started) {
-      return reply(ack, false, 'انتخاب کشور بعد از شروع بسته است.');
-    }
-
-    if (!countries.some(c => c.name === country)) {
-      return reply(ack, false, 'این کشور در فهرست نیست.');
-    }
-
-    const owner = [...room.players.values()].find(
-      p => p.country === country && p.id !== player.id
-    );
-
-    if (owner) {
-      return reply(
-        ack,
-        false,
-        'این کشور را بازیکن دیگری انتخاب کرده است.'
-      );
-    }
-
-    player.country = country;
-
-    refreshRoom(room);
-
-    reply(ack, true, 'کشور انتخاب شد.');
   });
 
-  // آزادکردن کشور
-  socket.on('releaseCountry', (_data, ack) => {
+  socket.on("chooseCountry", async (countryId, callback = () => {}) => {
+    try {
+      const session = socketPlayers.get(socket.id);
+      if (!session) return callback({error:"ابتدا وارد لابی شو."});
 
-    const link = socketPlayers.get(socket.id);
-    const room = link && rooms.get(link.code);
-    const player = room && findPlayer(room, link.playerId);
+      const room = rooms.get(session.roomCode);
+      const player = room?.players.get(session.playerId);
 
-    if (!room || !player) {
-      return reply(ack, false, 'ابتدا وارد لابی شو.');
-    }
+      if (!player || room.status !== "waiting")
+        return callback({error:"انتخاب کشور ممکن نیست."});
 
-    if (room.started) {
-      return reply(
-        ack,
-        false,
-        'بعد از شروع مسابقه نمی‌توان کشور را عوض کرد.'
+      const country = COUNTRIES.find(c => c.id === countryId);
+      if (!country) return callback({error:"کشور نامعتبر است."});
+
+      const taken = [...room.players.values()].some(
+        p => p.id !== player.id && p.countryId === countryId
       );
+
+      if (taken) return callback({error:"این کشور قبلاً انتخاب شده است."});
+
+      player.countryId = countryId;
+
+      await saveRoom(room);
+      refreshRoom(room);
+      callback({ok:true});
+    } catch (error) {
+      console.error(error);
+      callback({error:"خطا در انتخاب کشور."});
     }
-
-    player.country = null;
-
-    refreshRoom(room);
-
-    reply(ack, true, 'کشور آزاد شد.');
   });
 
-  // شروع مسابقه فقط توسط سازنده
-  socket.on('startGame', (_data, ack) => {
+  socket.on("startGame", async (callback = () => {}) => {
+    try {
+      const session = socketPlayers.get(socket.id);
+      if (!session) return callback({error:"وارد لابی نشده‌ای."});
 
-    const link = socketPlayers.get(socket.id);
-    const room = link && rooms.get(link.code);
+      const room = rooms.get(session.roomCode);
 
-    if (!room) {
-      return reply(ack, false, 'لابی پیدا نشد.');
+      if (room.ownerId !== session.playerId)
+        return callback({error:"فقط سازنده لابی می‌تواند بازی را شروع کند."});
+
+      if (room.players.size < 2)
+        return callback({error:"حداقل دو بازیکن لازم است."});
+
+      if ([...room.players.values()].some(p => !p.countryId))
+        return callback({error:"همه بازیکنان باید کشور انتخاب کنند."});
+
+      room.status = "development";
+
+      await saveRoom(room);
+      refreshRoom(room);
+      callback({ok:true});
+    } catch (error) {
+      console.error(error);
+      callback({error:"شروع بازی ناموفق بود."});
     }
-
-    if (room.ownerId !== link.playerId) {
-      return reply(
-        ack,
-        false,
-        'فقط سازنده لابی می‌تواند بازی را شروع کند.'
-      );
-    }
-
-    if (room.started) {
-      return reply(ack, false, 'مسابقه قبلاً شروع شده است.');
-    }
-
-    const missing = [...room.players.values()].filter(
-      player => !player.country
-    );
-
-    if (missing.length) {
-      return reply(
-        ack,
-        false,
-        'همه بازیکنان باید کشور انتخاب کنند.'
-      );
-    }
-
-    room.started = true;
-
-    refreshRoom(room);
-
-    reply(ack, true, 'مسابقه شروع شد.');
   });
 
-  // خرید آهن
-  socket.on('buyIron', (_data, ack) => {
+  socket.on("buyIron", async (callback = () => {}) => {
+    try {
+      const session = socketPlayers.get(socket.id);
+      const room = rooms.get(session?.roomCode);
+      const player = room?.players.get(session?.playerId);
 
-    const link = socketPlayers.get(socket.id);
-    const room = link && rooms.get(link.code);
-    const player = room && findPlayer(room, link.playerId);
+      if (!player || room.status !== "development")
+        return callback({error:"این عملیات در حال حاضر ممکن نیست."});
 
-    if (!room || !player || !room.started) {
-      return reply(
-        ack,
-        false,
-        'ابتدا مسابقه باید شروع شود.'
-      );
+      if (player.data.resources.gold < 20)
+        return callback({error:"طلای کافی نداری."});
+
+      player.data.resources.gold -= 20;
+      player.data.resources.iron += 10;
+      await saveRoom(room);
+      refreshRoom(room);
+      callback({ok:true});
+    } catch (error) {
+      console.error(error);
+      callback({error:"خرید انجام نشد."});
     }
-
-    const cost = 20;
-
-    if (player.money < cost) {
-      return reply(ack, false, 'طلای کافی نداری.');
-    }
-
-    player.money -= cost;
-    player.resources.iron += 10;
-
-    refreshRoom(room);
-
-    reply(ack, true, '۱۰ واحد آهن خریداری شد.');
   });
 
-  // ساخت خانه
-  socket.on('buildHouse', (_data, ack) => {
+  socket.on("buildHouse", async (callback = () => {}) => {
+    try {
+      const session = socketPlayers.get(socket.id);
+      const room = rooms.get(session?.roomCode);
+      const player = room?.players.get(session?.playerId);
 
-    const link = socketPlayers.get(socket.id);
-    const room = link && rooms.get(link.code);
-    const player = room && findPlayer(room, link.playerId);
+      if (!player || room.status !== "development")
+        return callback({error:"این عملیات در حال حاضر ممکن نیست."});
 
-    if (!room || !player || !room.started) {
-      return reply(
-        ack,
-        false,
-        'ابتدا مسابقه باید شروع شود.'
-      );
+      const r = player.data.resources;
+
+      if (r.wood < 20 || r.stone < 15)
+        return callback({error:"منابع کافی نداری."});
+
+      r.wood -= 20;
+      r.stone -= 15;
+      player.data.housing += 5;
+      player.data.buildings.houses++;
+
+      await saveRoom(room);
+      refreshRoom(room);
+      callback({ok:true});
+    } catch (error) {
+      console.error(error);
+      callback({error:"ساخت خانه ناموفق بود."});
     }
-
-    if (
-      player.resources.wood < 20 ||
-      player.resources.stone < 15
-    ) {
-      return reply(
-        ack,
-        false,
-        'چوب یا سنگ کافی نداری.'
-      );
-    }
-
-    player.resources.wood -= 20;
-    player.resources.stone -= 15;
-
-    player.housing += 5;
-    player.buildings.push('خانه');
-
-    refreshRoom(room);
-
-    reply(
-      ack,
-      true,
-      'خانه ساخته شد و ظرفیت مسکن ۵ نفر افزایش یافت.'
-    );
   });
 
-  // خروج از لابی
-  socket.on('leaveLobby', (_data, ack) => {
+  socket.on("leaveLobby", async (callback = () => {}) => {
+    try {
+      const session = socketPlayers.get(socket.id);
+      if (!session) return callback({ok:true});
 
-    const link = socketPlayers.get(socket.id);
-    const room = link && rooms.get(link.code);
+      const room = rooms.get(session.roomCode);
+      const player = room?.players.get(session.playerId);
 
-    if (room) {
-      room.players.delete(link.playerId);
-      socket.leave(room.code);
+      if (room && player) {
+        room.players.delete(player.id);
+        socket.leave(room.code);
 
-      if (room.players.size === 0) {
-        rooms.delete(room.code);
-      } else {
+        if (room.players.size === 0) {
+          rooms.delete(room.code);
+          await pool.query("DELETE FROM rooms WHERE code=$1",[room.code]);
+        } else {
+          if (room.ownerId === player.id)
+            room.ownerId = room.players.keys().next().value;
 
-        if (room.ownerId === link.playerId) {
-          room.ownerId = room.players.keys().next().value;
+          await pool.query(
+            "DELETE FROM room_players WHERE room_code=$1 AND player_id=$2",
+            [room.code,player.id]
+          );
+
+          await saveRoom(room);
+          refreshRoom(room);
         }
-
-        refreshRoom(room);
       }
+
+      socketPlayers.delete(socket.id);
+      callback({ok:true});
+    } catch (error) {
+      console.error(error);
+      callback({error:"خروج ناموفق بود."});
+    }
+  });
+
+  socket.on("disconnect", async () => {
+    const session = socketPlayers.get(socket.id);
+    if (!session) return;
+
+    const room = rooms.get(session.roomCode);
+    const player = room?.players.get(session.playerId);
+
+    if (player) {
+      player.socketId = null;
+      await saveRoom(room);
+      refreshRoom(room);
     }
 
     socketPlayers.delete(socket.id);
-
-    reply(ack, true, 'از لابی خارج شدی.');
   });
-
-  // قطع اتصال بازیکن
-  socket.on('disconnect', () => {
-
-    const link = socketPlayers.get(socket.id);
-
-    if (link) {
-      const room = rooms.get(link.code);
-      const player = room && findPlayer(room, link.playerId);
-
-      if (player && player.socketId === socket.id) {
-        player.socketId = null;
-      }
-    }
-
-    socketPlayers.delete(socket.id);
-  });
-
 });
 
-// اجرای سرور
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`EMPIRE FRONT running on port ${PORT}`);
+app.get("/health", async (req,res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({
+      ok:true,
+      game:"WORLD WAR",
+      database:"connected"
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok:false,
+      database:"error"
+    });
+  }
 });
+
+app.get("/api/countries", (req,res) => {
+  res.json(COUNTRIES);
+});
+
+async function startServer() {
+  try {
+    await initializeDatabase();
+
+    server.listen(PORT, "0.0.0.0", () => {
+      console.log(`WORLD WAR running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Server startup failed:",error);
+    process.exit(1);
+  }
+}
+
+startServer();

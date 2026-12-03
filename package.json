@@ -2,8 +2,7 @@
 {
   "name": "world-war",
   "version": "1.0.0",
-  "private": true,
-  "description": "EMPIRE FRONT Online Strategy Game",
+  "description": "WORLD WAR online strategy game",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

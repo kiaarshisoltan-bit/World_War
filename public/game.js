@@ -1,0 +1,512 @@
+
+"use strict";
+
+// ================================================
+// WORLD WAR - CLIENT GAME ENGINE
+// Version 2.0
+// ================================================
+
+const socket = io();
+
+const $ = id => document.getElementById(id);
+
+let currentRoom = null;
+let currentPrivateState = null;
+let countries = [];
+let currentPlayerId = localStorage.getItem("ww_player_id");
+let currentPlayerName = localStorage.getItem("ww_player_name") || "";
+
+const resourceNames = {
+  wood: "🪵 چوب",
+  stone: "🪨 سنگ",
+  wheat: "🌾 گندم",
+  iron: "⚙️ آهن",
+  gold: "🪙 طلا",
+  copper: "🟠 مس",
+  coal: "⚫ زغال‌سنگ",
+  oil: "🛢️ نفت"
+};
+
+const buildingNames = {
+  farms: "🌾 مزرعه",
+  lumbermills: "🪵 کارخانه چوب‌بری",
+  mines: "⛏️ معدن",
+  houses: "🏠 خانه"
+};
+
+function showMessage(id, message, error = false) {
+  const element = $(id);
+  if (!element) return;
+
+  element.textContent = message;
+  element.style.color = error ? "#ff8995" : "#ffd978";
+}
+
+function showScreen(screenId) {
+  ["homeScreen", "lobbyScreen", "gameScreen"].forEach(id => {
+    $(id).classList.toggle("hidden", id !== screenId);
+  });
+}
+
+function formatNumber(value) {
+  return Number(value || 0).toLocaleString("fa-IR");
+}
+
+function setConnectionStatus(connected, message = "") {
+  const element = $("connectionStatus");
+
+  if (connected) {
+    element.textContent = message || "متصل به سرور";
+    element.style.color = "#39c98a";
+  } else {
+    element.textContent = message || "اتصال قطع است";
+    element.style.color = "#ff8995";
+  }
+}
+
+// ================================================
+// CONNECTION
+// ================================================
+
+socket.on("connect", () => {
+  setConnectionStatus(true);
+});
+
+socket.on("disconnect", () => {
+  setConnectionStatus(false);
+});
+
+socket.on("connect_error", () => {
+  setConnectionStatus(false, "خطا در اتصال");
+});
+
+// ================================================
+// LOAD COUNTRIES
+// ================================================
+
+async function loadCountries() {
+  try {
+    const response = await fetch("/api/countries");
+
+    if (!response.ok) {
+      throw new Error("Country API failed");
+    }
+
+    countries = await response.json();
+    renderCountries();
+  } catch (error) {
+    console.error(error);
+    showMessage("lobbyMessage", "دریافت فهرست کشورها ناموفق بود.", true);
+  }
+}
+
+// ================================================
+// CREATE LOBBY
+// ================================================
+
+$("createBtn").addEventListener("click", () => {
+  const name = $("playerName").value.trim();
+  const capacity = Number($("capacity").value);
+
+  if (!name) {
+    showMessage("homeMessage", "ابتدا نام فرمانروا را وارد کن.", true);
+    return;
+  }
+
+  currentPlayerName = name;
+
+  socket.emit("createLobby", {
+    name,
+    capacity
+  }, result => {
+    if (!result || !result.ok) {
+      showMessage(
+        "homeMessage",
+        result?.error || "ساخت لابی ناموفق بود.",
+        true
+      );
+      return;
+    }
+
+    currentPlayerId = result.playerId;
+
+    localStorage.setItem("ww_player_id", currentPlayerId);
+    localStorage.setItem("ww_player_name", currentPlayerName);
+
+    currentRoom = result.code;
+
+    $("displayRoomCode").textContent = result.code;
+
+    showScreen("lobbyScreen");
+    showMessage("lobbyMessage", "لابی با موفقیت ساخته شد.");
+
+    loadCountries();
+  });
+});
+
+// ================================================
+// JOIN LOBBY
+// ================================================
+
+$("joinBtn").addEventListener("click", () => {
+  const name = $("playerName").value.trim();
+  const code = $("roomCode").value.trim().toUpperCase();
+
+  if (!name) {
+    showMessage("homeMessage", "ابتدا نام فرمانروا را وارد کن.", true);
+    return;
+  }
+
+  if (!code) {
+    showMessage("homeMessage", "کد لابی را وارد کن.", true);
+    return;
+  }
+
+  currentPlayerName = name;
+
+  socket.emit("joinLobby", {
+    name,
+    code
+  }, result => {
+    if (!result || !result.ok) {
+      showMessage(
+        "homeMessage",
+        result?.error || "ورود به لابی ناموفق بود.",
+        true
+      );
+      return;
+    }
+
+    currentPlayerId = result.playerId;
+
+    localStorage.setItem("ww_player_id", currentPlayerId);
+    localStorage.setItem("ww_player_name", currentPlayerName);
+
+    currentRoom = result.code;
+
+    $("displayRoomCode").textContent = result.code;
+
+    showScreen("lobbyScreen");
+    showMessage("lobbyMessage", "با موفقیت وارد لابی شدی.");
+
+    loadCountries();
+  });
+});
+
+// ================================================
+// PUBLIC ROOM STATE
+// ================================================
+
+socket.on("roomState", room => {
+  if (!room) return;
+
+  currentRoom = room.code;
+
+  $("displayRoomCode").textContent = room.code;
+  $("playerCount").textContent =
+    `${formatNumber(room.players.length)} / ${formatNumber(room.capacity)}`;
+
+  $("roomStatus").textContent =
+    room.status === "waiting"
+      ? "در انتظار بازیکنان"
+      : room.status === "development"
+        ? "دوره توسعه"
+        : room.status;
+
+  renderPlayers(room);
+  renderCountries();
+
+  if (room.status === "development") {
+    $("startBtn").classList.add("hidden");
+    showScreen("gameScreen");
+  } else {
+    $("startBtn").classList.remove("hidden");
+    showScreen("lobbyScreen");
+  }
+});
+
+function renderPlayers(room) {
+  const container = $("playerList");
+  container.replaceChildren();
+
+  room.players.forEach((player, index) => {
+    const item = document.createElement("div");
+    item.className = "player-item";
+
+    const country = countries.find(c => c.id === player.countryId);
+
+    const playerName =
+      player.id === currentPlayerId
+        ? currentPlayerName || "شما"
+        : `بازیکن ${index + 1}`;
+
+    const name = document.createElement("strong");
+    name.textContent =
+      `${player.id === room.ownerId ? "👑 " : ""}${playerName}`;
+
+    const countryName = document.createElement("small");
+    countryName.textContent = country
+      ? `${country.flag} ${country.name}`
+      : "هنوز کشوری انتخاب نکرده است";
+
+    item.append(name, countryName);
+    container.appendChild(item);
+  });
+}
+
+// ================================================
+// COUNTRY SELECTION
+// ================================================
+
+function renderCountries() {
+  const container = $("countryList");
+  if (!container) return;
+
+  container.replaceChildren();
+
+  if (!currentRoom || !countries.length) return;
+
+  const players = window.latestRoomPlayers || [];
+
+  const selectedCountry = players.find(
+    p => p.id === currentPlayerId
+  )?.countryId;
+
+  countries.forEach(country => {
+    const owner = players.find(
+      p => p.countryId === country.id &&
+           p.id !== currentPlayerId
+    );
+
+    const button = document.createElement("button");
+    button.className = "country-item";
+
+    if (owner) button.classList.add("taken");
+
+    if (selectedCountry === country.id) {
+      button.classList.add("selected");
+    }
+
+    button.disabled = Boolean(owner);
+
+    const flag = document.createElement("span");
+    flag.className = "country-flag";
+    flag.textContent = country.flag;
+
+    const name = document.createElement("span");
+    name.textContent = country.name;
+
+    const status = document.createElement("small");
+    status.textContent = owner
+      ? "انتخاب شده"
+      : selectedCountry === country.id
+        ? "کشور شما"
+        : "آزاد";
+
+    button.append(flag, name, status);
+
+    button.addEventListener("click", () => {
+      socket.emit("chooseCountry", country.id, result => {
+        if (result?.ok) {
+          showMessage("lobbyMessage", `کشور ${country.name} انتخاب شد.`);
+        } else {
+          showMessage(
+            "lobbyMessage",
+            result?.error || "انتخاب کشور انجام نشد.",
+            true
+          );
+        }
+      });
+    });
+
+    container.appendChild(button);
+  });
+}
+
+// Keep the latest public player list for country rendering.
+socket.on("roomState", room => {
+  if (!room) return;
+  window.latestRoomPlayers = room.players || [];
+  renderCountries();
+});
+
+// ================================================
+// START GAME
+// ================================================
+
+$("startBtn").addEventListener("click", () => {
+  socket.emit("startGame", result => {
+    if (result?.ok) {
+      showMessage("lobbyMessage", "بازی شروع شد!");
+    } else {
+      showMessage(
+        "lobbyMessage",
+        result?.error || "شروع بازی ناموفق بود.",
+        true
+      );
+    }
+  });
+});
+
+// ================================================
+// PRIVATE PLAYER STATE
+// ================================================
+
+socket.on("privateState", state => {
+  if (!state) return;
+
+  currentPrivateState = state;
+
+  renderDashboard(state);
+});
+
+function renderDashboard(state) {
+  const country = state.country;
+
+  $("myCountry").textContent =
+    country?.name || "کشور انتخاب نشده";
+
+  $("myFlag").textContent =
+    country?.flag || "🌍";
+
+  $("money").textContent = formatNumber(state.money);
+  $("population").textContent = formatNumber(state.population);
+  $("housing").textContent = formatNumber(state.housing);
+  $("food").textContent = formatNumber(state.food);
+  $("happiness").textContent =
+    `${formatNumber(state.happiness)}٪`;
+
+  $("era").textContent = formatNumber(state.era);
+
+  renderResources(state.resources || {});
+  renderBuildings(state.buildings || {});
+}
+
+function renderResources(resources) {
+  const container = $("resourceList");
+  container.replaceChildren();
+
+  Object.entries(resources).forEach(([key, value]) => {
+    const item = document.createElement("div");
+    item.className = "resource-item";
+
+    const label = document.createElement("span");
+    label.textContent = resourceNames[key] || key;
+
+    const amount = document.createElement("strong");
+    amount.textContent = formatNumber(value);
+
+    item.append(label, amount);
+    container.appendChild(item);
+  });
+}
+
+function renderBuildings(buildings) {
+  const container = $("buildingList");
+  container.replaceChildren();
+
+  Object.entries(buildings).forEach(([key, value]) => {
+    const item = document.createElement("div");
+    item.className = "resource-item";
+
+    const label = document.createElement("span");
+    label.textContent = buildingNames[key] || key;
+
+    const amount = document.createElement("strong");
+    amount.textContent = formatNumber(value);
+
+    item.append(label, amount);
+    container.appendChild(item);
+  });
+}
+
+// ================================================
+// ECONOMY ACTIONS
+// ================================================
+
+$("buyIronBtn").addEventListener("click", () => {
+  socket.emit("buyIron", result => {
+    if (result?.ok) {
+      showMessage("gameMessage", "۱۰ واحد آهن خریداری شد.");
+    } else {
+      showMessage(
+        "gameMessage",
+        result?.error || "خرید انجام نشد.",
+        true
+      );
+    }
+  });
+});
+
+$("buildHouseBtn").addEventListener("click", () => {
+  socket.emit("buildHouse", result => {
+    if (result?.ok) {
+      showMessage("gameMessage", "خانه با موفقیت ساخته شد.");
+    } else {
+      showMessage(
+        "gameMessage",
+        result?.error || "ساخت خانه انجام نشد.",
+        true
+      );
+    }
+  });
+});
+
+// ================================================
+// COPY INVITATION CODE
+// ================================================
+
+$("copyCodeBtn").addEventListener("click", async () => {
+  if (!currentRoom) return;
+
+  try {
+    await navigator.clipboard.writeText(currentRoom);
+    showMessage("lobbyMessage", "کد لابی کپی شد.");
+  } catch (error) {
+    showMessage(
+      "lobbyMessage",
+      `کد لابی: ${currentRoom}`
+    );
+  }
+});
+
+// ================================================
+// LEAVE LOBBY
+// ================================================
+
+function leaveCurrentRoom() {
+  socket.emit("leaveLobby", result => {
+    if (!result?.ok) {
+      showMessage(
+        "gameMessage",
+        result?.error || "خروج انجام نشد.",
+        true
+      );
+      return;
+    }
+
+    currentRoom = null;
+    currentPrivateState = null;
+    window.latestRoomPlayers = [];
+
+    showScreen("homeScreen");
+    showMessage("homeMessage", "از لابی خارج شدی.");
+  });
+}
+
+$("leaveBtn").addEventListener("click", leaveCurrentRoom);
+$("backHomeBtn").addEventListener("click", leaveCurrentRoom);
+
+// ================================================
+// INITIALIZATION
+// ================================================
+
+window.latestRoomPlayers = [];
+
+showScreen("homeScreen");
+
+if (currentPlayerName) {
+  $("playerName").value = currentPlayerName;
+}
+
+console.log("WORLD WAR game client loaded.");

@@ -1,0 +1,919 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101722">
+<title>EMPIRE FRONT</title>
+
+<style>
+:root {
+  --bg: #101722;
+  --panel: #1b2735;
+  --panel2: #263749;
+  --line: #34485c;
+  --gold: #d5ad59;
+  --text: #edf2f7;
+  --muted: #a9b8c8;
+  --green: #72d6a0;
+  --red: #e17b7b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at top, #263b50 0%, #101722 65%);
+  color: var(--text);
+  font-family: Tahoma, Arial, sans-serif;
+  min-height: 100vh;
+}
+
+header {
+  text-align: center;
+  padding: 28px 12px;
+  background: linear-gradient(135deg, #17283b, #263f52);
+  border-bottom: 2px solid var(--gold);
+}
+
+.logo {
+  font-size: clamp(30px, 8vw, 48px);
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.logo span {
+  color: var(--gold);
+}
+
+header p {
+  color: #bdc9d4;
+  font-size: 13px;
+  margin-bottom: 0;
+}
+
+main {
+  max-width: 1000px;
+  margin: 22px auto;
+  padding: 12px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 18px;
+  margin-bottom: 17px;
+  box-shadow: 0 8px 25px #0003;
+}
+
+h2 {
+  color: var(--gold);
+  font-size: 19px;
+  margin: 0 0 15px;
+}
+
+h3 {
+  font-size: 15px;
+  margin: 12px 0;
+}
+
+p {
+  line-height: 1.9;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+input, select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #53687d;
+  border-radius: 9px;
+  background: #111d2a;
+  color: white;
+  margin: 7px 0 12px;
+  font-size: 15px;
+}
+
+button {
+  border: 0;
+  border-radius: 9px;
+  padding: 12px 16px;
+  margin: 4px 2px;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+  background: var(--gold);
+  color: #171717;
+}
+
+button.secondary {
+  background: #354a60;
+  color: white;
+}
+
+button.danger {
+  background: #783b43;
+  color: white;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.row > div {
+  flex: 1;
+  min-width: 120px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.message {
+  color: #f0c46d;
+  min-height: 23px;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 9px;
+}
+
+.country {
+  border: 1px solid #40566c;
+  background: var(--panel2);
+  border-radius: 10px;
+  padding: 12px 5px;
+  text-align: center;
+  cursor: pointer;
+  transition: .15s;
+}
+
+.country:active {
+  transform: scale(.97);
+}
+
+.country.mine {
+  border: 2px solid var(--gold);
+  background: #354331;
+}
+
+.country.taken {
+  opacity: .38;
+  cursor: not-allowed;
+}
+
+.country .flag {
+  font-size: 27px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.country small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+  font-size: 10px;
+}
+
+.stat {
+  background: var(--panel2);
+  border-radius: 10px;
+  padding: 13px;
+  min-width: 110px;
+}
+
+.stat span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stat b {
+  display: block;
+  font-size: 20px;
+  margin-top: 8px;
+  color: var(--gold);
+}
+
+.players {
+  padding: 11px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.players:last-child {
+  border: 0;
+}
+
+.tag {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.code {
+  font-size: 27px;
+  color: var(--gold);
+  font-weight: bold;
+  letter-spacing: 4px;
+  direction: ltr;
+  margin: 7px 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 19px 0;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--green);
+  border-radius: 50%;
+  margin-left: 5px;
+}
+
+.status-off {
+  background: var(--red);
+}
+
+footer {
+  text-align: center;
+  color: #718096;
+  padding: 25px;
+  font-size: 11px;
+}
+
+@media(max-width:480px) {
+  .panel {
+    padding: 14px;
+  }
+
+  button {
+    padding: 11px 12px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">EMPIRE <span>FRONT</span></div>
+  <p>جهان در انتظار فرمانروایی توست</p>
+</header>
+
+<main>
+
+<!-- صفحه اصلی -->
+<section class="panel" id="welcome">
+
+  <h2>ورود به جهان بازی</h2>
+
+  <p class="muted">
+    به EMPIRE FRONT خوش آمدی.
+    یک کشور انتخاب کن، اقتصاد خودت را بساز
+    و برای پیروزی در رقابت جهانی آماده شو.
+  </p>
+
+  <label>نام بازیکن</label>
+  <input id="playerName"
+         maxlength="24"
+         placeholder="نام خودت را وارد کن">
+
+  <button id="showCreateBtn">
+    ساخت لابی جدید
+  </button>
+
+  <button class="secondary" id="showJoinBtn">
+    ورود به لابی دوستان
+  </button>
+
+  <div id="joinBox" class="hidden">
+    <hr class="divider">
+
+    <label>کد لابی</label>
+    <input id="joinCode"
+           maxlength="8"
+           placeholder="مثلاً A1B2C3"
+           dir="ltr">
+
+    <button id="joinBtn">ورود به بازی</button>
+  </div>
+
+  <div class="message" id="welcomeMsg"></div>
+
+</section>
+
+
+<!-- تنظیمات ساخت لابی -->
+<section class="panel hidden" id="createBox">
+
+  <h2>تنظیمات لابی جدید</h2>
+
+  <label>نام لابی</label>
+  <input id="lobbyName"
+         maxlength="32"
+         value="جهان جدید">
+
+  <label>ظرفیت بازیکنان</label>
+
+  <select id="capacity">
+    <option value="2">۲ بازیکن</option>
+    <option value="5">۵ بازیکن</option>
+    <option value="10" selected>۱۰ بازیکن</option>
+    <option value="20">۲۰ بازیکن</option>
+    <option value="30">۳۰ بازیکن</option>
+    <option value="50">۵۰ بازیکن</option>
+  </select>
+
+  <button id="createBtn">ایجاد لابی</button>
+  <button class="secondary" id="backHomeBtn">بازگشت</button>
+
+  <div class="message" id="createMsg"></div>
+
+</section>
+
+
+<!-- صفحه لابی -->
+<section class="panel hidden" id="gameBox">
+
+  <div class="row">
+
+    <div>
+      <h2 id="lobbyTitle">لابی</h2>
+
+      <div class="muted">کد ورود دوستان:</div>
+
+      <div class="code" id="roomCode">------</div>
+
+      <button class="secondary" id="copyCodeBtn">
+        کپی کد لابی
+      </button>
+    </div>
+
+    <div>
+      <div class="muted">وضعیت مسابقه</div>
+
+      <h3 id="gameStatus">در انتظار شروع</h3>
+
+      <div class="muted" id="capacityInfo"></div>
+    </div>
+
+  </div>
+
+  <hr class="divider">
+
+  <h2>بازیکنان لابی</h2>
+
+  <div id="playersList"></div>
+
+  <hr class="divider">
+
+  <h2>انتخاب کشور</h2>
+
+  <p class="muted">
+    هر کشور فقط به یک بازیکن تعلق می‌گیرد.
+    اگر کشوری انتخاب شده باشد، دیگران نمی‌توانند آن را انتخاب کنند.
+  </p>
+
+  <input id="countrySearch"
+         placeholder="جست‌وجوی کشور..."
+         autocomplete="off">
+
+  <div class="grid" id="countryGrid"></div>
+
+  <div class="message" id="countryMsg"></div>
+
+  <div class="actions">
+
+    <button class="secondary" id="releaseBtn">
+      لغو انتخاب کشور
+    </button>
+
+    <button id="startBtn">
+      شروع مسابقه
+    </button>
+
+    <button class="danger" id="leaveBtn">
+      خروج از لابی
+    </button>
+
+  </div>
+
+</section>
+
+
+<!-- داشبورد کشور -->
+<section class="panel hidden" id="dashboard">
+
+  <h2>داشبورد محرمانه کشور من</h2>
+
+  <p class="muted">
+    اطلاعات زیر فقط برای صاحب کشور ارسال می‌شود.
+    سایر بازیکنان به منابع و دارایی‌های خصوصی تو دسترسی ندارند.
+  </p>
+
+  <div class="grid">
+
+    <div class="stat">
+      <span>کشور من</span>
+      <b id="dashCountry">—</b>
+    </div>
+
+    <div class="stat">
+      <span>جمعیت</span>
+      <b id="dashPopulation">—</b>
+    </div>
+
+    <div class="stat">
+      <span>ظرفیت مسکن</span>
+      <b id="dashHousing">—</b>
+    </div>
+
+    <div class="stat">
+      <span>خزانه</span>
+      <b id="dashMoney">—</b>
+    </div>
+
+  </div>
+
+  <hr class="divider">
+
+  <h2>منابع کشور</h2>
+
+  <div class="grid" id="resourceGrid"></div>
+
+  <hr class="divider">
+
+  <h2>ساختمان‌های کشور</h2>
+
+  <div id="buildingList" class="muted">
+    هنوز ساختمانی ساخته نشده است.
+  </div>
+
+  <hr class="divider">
+
+  <h2>اقدامات اقتصادی</h2>
+
+  <p class="muted">
+    این بخش فعلاً برای آزمایش خرید و ساخت‌وساز اولیه است.
+  </p>
+
+  <div class="actions">
+
+    <button id="buyIronBtn">
+      خرید ۱۰ آهن (۲۰ طلا)
+    </button>
+
+    <button id="buildHouseBtn">
+      ساخت خانه (۲۰ چوب + ۱۵ سنگ)
+    </button>
+
+  </div>
+
+  <div class="message" id="actionMsg"></div>
+
+</section>
+
+</main>
+
+<footer>
+  EMPIRE FRONT — نسخه آزمایشی چندنفره
+</footer>
+
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+
+const socket = io();
+
+const countries = [
+  ['ایران','🇮🇷'],
+  ['آمریکا','🇺🇸'],
+  ['روسیه','🇷🇺'],
+  ['چین','🇨🇳'],
+  ['آلمان','🇩🇪'],
+  ['فرانسه','🇫🇷'],
+  ['بریتانیا','🇬🇧'],
+  ['ژاپن','🇯🇵'],
+  ['ترکیه','🇹🇷'],
+  ['هند','🇮🇳'],
+  ['پاکستان','🇵🇰'],
+  ['افغانستان','🇦🇫'],
+  ['عراق','🇮🇶'],
+  ['عربستان','🇸🇦'],
+  ['مصر','🇪🇬'],
+  ['برزیل','🇧🇷'],
+  ['کانادا','🇨🇦'],
+  ['استرالیا','🇦🇺'],
+  ['ایتالیا','🇮🇹'],
+  ['اسپانیا','🇪🇸'],
+  ['اوکراین','🇺🇦'],
+  ['لهستان','🇵🇱'],
+  ['کره جنوبی','🇰🇷'],
+  ['اندونزی','🇮🇩'],
+  ['مکزیک','🇲🇽'],
+  ['آرژانتین','🇦🇷'],
+  ['آفریقای جنوبی','🇿🇦'],
+  ['نروژ','🇳🇴'],
+  ['سوئد','🇸🇪'],
+  ['فنلاند','🇫🇮'],
+  ['یونان','🇬🇷'],
+  ['هلند','🇳🇱'],
+  ['سوئیس','🇨🇭'],
+  ['نیجریه','🇳🇬'],
+  ['اتیوپی','🇪🇹'],
+  ['مراکش','🇲🇦'],
+  ['تایلند','🇹🇭'],
+  ['ویتنام','🇻🇳'],
+  ['نیوزیلند','🇳🇿'],
+  ['شیلی','🇨🇱'],
+  ['کلمبیا','🇨🇴'],
+  ['پرتغال','🇵🇹'],
+  ['رومانی','🇷🇴'],
+  ['بلژیک','🇧🇪'],
+  ['اتریش','🇦🇹'],
+  ['کره شمالی','🇰🇵'],
+  ['سوریه','🇸🇾'],
+  ['اردن','🇯🇴'],
+  ['امارات','🇦🇪'],
+  ['قطر','🇶🇦']
+];
+
+const $ = id => document.getElementById(id);
+
+let playerId = localStorage.getItem('ef_player_id');
+
+if (!playerId) {
+  playerId = (
+    window.crypto &&
+    typeof window.crypto.randomUUID === 'function'
+  )
+    ? window.crypto.randomUUID()
+    : 'p' + Math.random().toString(36).slice(2);
+
+  localStorage.setItem('ef_player_id', playerId);
+}
+
+let room = null;
+let myCountry = null;
+let myPrivate = null;
+
+function playerName() {
+  return $('playerName').value.trim().slice(0, 24);
+}
+
+function showMessage(id, message) {
+  $(id).textContent = message || '';
+}
+
+function showCreate() {
+  if (!playerName()) {
+    showMessage('welcomeMsg', 'ابتدا نام بازیکن را وارد کن.');
+    return;
+  }
+
+  $('welcome').classList.add('hidden');
+  $('createBox').classList.remove('hidden');
+}
+
+function showJoin() {
+  $('joinBox').classList.toggle('hidden');
+}
+
+function backHome() {
+  $('createBox').classList.add('hidden');
+  $('welcome').classList.remove('hidden');
+}
+
+function createLobby() {
+  if (!playerName()) {
+    showMessage('createMsg', 'نام بازیکن را وارد کن.');
+    return;
+  }
+
+  socket.emit('createLobby', {
+    playerId,
+    playerName: playerName(),
+    lobbyName: $('lobbyName').value,
+    capacity: $('capacity').value
+  }, handleEntry);
+}
+
+function joinLobby() {
+  if (!playerName()) {
+    showMessage('welcomeMsg', 'ابتدا نام بازیکن را وارد کن.');
+    return;
+  }
+
+  socket.emit('joinLobby', {
+    playerId,
+    playerName: playerName(),
+    code: $('joinCode').value
+  }, handleEntry);
+}
+
+function handleEntry(result) {
+  if (!result || !result.ok) {
+    showMessage(
+      'welcomeMsg',
+      result ? result.message : 'پاسخی از سرور دریافت نشد.'
+    );
+    return;
+  }
+
+  room = result.room;
+
+  $('welcome').classList.add('hidden');
+  $('createBox').classList.add('hidden');
+
+  $('gameBox').classList.remove('hidden');
+  $('dashboard').classList.remove('hidden');
+
+  $('roomCode').textContent = result.code;
+
+  renderRoom();
+}
+
+socket.on('connect', () => {
+  showMessage('welcomeMsg', 'اتصال به سرور برقرار شد.');
+});
+
+socket.on('disconnect', () => {
+  showMessage('welcomeMsg', 'اتصال قطع شد. دوباره تلاش می‌شود...');
+});
+
+socket.on('connect_error', () => {
+  showMessage('welcomeMsg', 'اتصال به سرور برقرار نشد.');
+});
+
+// دریافت اطلاعات عمومی لابی
+socket.on('roomState', updatedRoom => {
+  if (room && room.code === updatedRoom.code) {
+    room = updatedRoom;
+    renderRoom();
+  }
+});
+
+// دریافت اطلاعات محرمانه کشور
+socket.on('privateState', privateData => {
+  myPrivate = privateData;
+  myCountry = privateData.country;
+  renderPrivate();
+});
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[char]));
+}
+
+function renderRoom() {
+  if (!room) return;
+
+  $('lobbyTitle').textContent = 'لابی: ' + room.name;
+
+  $('capacityInfo').textContent =
+    'بازیکنان: ' + room.players.length + ' / ' + room.capacity;
+
+  $('gameStatus').textContent =
+    room.started ? 'مسابقه شروع شده است' : 'در انتظار شروع';
+
+  $('startBtn').disabled = room.started;
+
+  $('startBtn').textContent =
+    room.started ? 'مسابقه شروع شده' : 'شروع مسابقه';
+
+  $('playersList').innerHTML = room.players.map(player => `
+    <div class="players">
+      <b>${escapeHTML(player.name)}</b>
+
+      <span class="tag">
+        ${player.country
+          ? '🌍 ' + escapeHTML(player.country)
+          : 'هنوز کشور انتخاب نکرده'}
+      </span>
+    </div>
+  `).join('');
+
+  renderCountries();
+}
+
+function renderCountries() {
+  if (!room) return;
+
+  const search = $('countrySearch').value.trim();
+
+  const taken = room.players
+    .filter(player => player.country && player.country !== myCountry)
+    .map(player => player.country);
+
+  const grid = $('countryGrid');
+  grid.innerHTML = '';
+
+  countries
+    .filter(country => country[0].includes(search))
+    .forEach(country => {
+
+      const name = country[0];
+      const flag = country[1];
+
+      const mine = myCountry === name;
+      const busy = taken.includes(name);
+      const locked = busy || room.started;
+
+      const card = document.createElement('div');
+
+      card.className = 'country';
+
+      if (mine) card.classList.add('mine');
+      if (busy) card.classList.add('taken');
+
+      const flagElement = document.createElement('span');
+      flagElement.className = 'flag';
+      flagElement.textContent = flag;
+
+      const nameElement = document.createElement('div');
+      nameElement.textContent = name;
+
+      const statusElement = document.createElement('small');
+
+      statusElement.textContent = mine
+        ? 'کشور تو'
+        : busy
+          ? 'انتخاب شده'
+          : room.started
+            ? 'مسابقه شروع شده'
+            : 'آزاد';
+
+      card.appendChild(flagElement);
+      card.appendChild(nameElement);
+      card.appendChild(statusElement);
+
+      if (!locked) {
+        card.addEventListener('click', () => chooseCountry(name));
+      }
+
+      grid.appendChild(card);
+    });
+}
+
+function chooseCountry(country) {
+  socket.emit('chooseCountry', { country }, result => {
+    showMessage('countryMsg', result.message);
+  });
+}
+
+function releaseCountry() {
+  socket.emit('releaseCountry', {}, result => {
+    showMessage('countryMsg', result.message);
+  });
+}
+
+function startGame() {
+  socket.emit('startGame', {}, result => {
+    showMessage('countryMsg', result.message);
+  });
+}
+
+function leaveLobby() {
+  if (!confirm('آیا مطمئنی که می‌خواهی از لابی خارج شوی؟')) {
+    return;
+  }
+
+  socket.emit('leaveLobby', {}, result => {
+    room = null;
+    myCountry = null;
+    myPrivate = null;
+
+    $('gameBox').classList.add('hidden');
+    $('dashboard').classList.add('hidden');
+
+    $('welcome').classList.remove('hidden');
+
+    showMessage('welcomeMsg', result.message);
+  });
+}
+
+function renderPrivate() {
+  if (!myPrivate) return;
+
+  $('dashCountry').textContent =
+    myPrivate.country || 'هنوز انتخاب نشده';
+
+  $('dashPopulation').textContent = myPrivate.population;
+  $('dashHousing').textContent = myPrivate.housing;
+  $('dashMoney').textContent = myPrivate.money;
+
+  const resourceNames = {
+    wood: 'چوب',
+    stone: 'سنگ',
+    wheat: 'گندم',
+    iron: 'آهن',
+    gold: 'طلا'
+  };
+
+  $('resourceGrid').innerHTML =
+    Object.entries(myPrivate.resources).map(([key, value]) => `
+      <div class="stat">
+        <span>${resourceNames[key] || escapeHTML(key)}</span>
+        <b>${Number(value).toLocaleString('fa-IR')}</b>
+      </div>
+    `).join('');
+
+  $('buildingList').textContent =
+    myPrivate.buildings.length
+      ? myPrivate.buildings.join('، ')
+      : 'هنوز ساختمانی ساخته نشده است.';
+}
+
+function buyIron() {
+  socket.emit('buyIron', {}, result => {
+    showMessage('actionMsg', result.message);
+  });
+}
+
+function buildHouse() {
+  socket.emit('buildHouse', {}, result => {
+    showMessage('actionMsg', result.message);
+  });
+}
+
+function copyCode() {
+  if (!room) return;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(room.code)
+      .then(() => showMessage('countryMsg', 'کد لابی کپی شد.'))
+      .catch(() => showMessage('countryMsg', 'کد لابی: ' + room.code));
+  } else {
+    showMessage('countryMsg', 'کد لابی: ' + room.code);
+  }
+}
+
+// اتصال دکمه‌ها
+$('showCreateBtn').addEventListener('click', showCreate);
+$('showJoinBtn').addEventListener('click', showJoin);
+$('joinBtn').addEventListener('click', joinLobby);
+$('createBtn').addEventListener('click', createLobby);
+$('backHomeBtn').addEventListener('click', backHome);
+$('copyCodeBtn').addEventListener('click', copyCode);
+$('releaseBtn').addEventListener('click', releaseCountry);
+$('startBtn').addEventListener('click', startGame);
+$('leaveBtn').addEventListener('click', leaveLobby);
+$('buyIronBtn').addEventListener('click', buyIron);
+$('buildHouseBtn').addEventListener('click', buildHouse);
+
+$('countrySearch').addEventListener('input', renderCountries);
+
+</script>
+
+</body>
+</html>

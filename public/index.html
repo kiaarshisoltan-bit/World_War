@@ -46,6 +46,19 @@
         <option value="50">۵۰ بازیکن</option>
       </select>
 
+      <label for="durationDays">مدت زمان بازی</label>
+      <select id="durationDays">
+        <option value="3">۳ روز</option>
+        <option value="7" selected>۷ روز</option>
+        <option value="14">۱۴ روز</option>
+        <option value="30">۳۰ روز</option>
+        <option value="60">۶۰ روز</option>
+        <option value="90">۹۰ روز</option>
+        <option value="0">بدون محدودیت زمانی</option>
+      </select>
+
+      <p class="muted">مدت بازی پس از شروع محاسبه می‌شود و برای تمام بازیکنان یکسان است.</p>
+
       <button id="createBtn" class="primary">ساخت لابی جدید</button>
 
       <div class="separator">یا ورود به لابی دوستان</div>
@@ -90,6 +103,11 @@
         <strong id="playerCount">۰</strong>
       </div>
 
+      <div class="info-row">
+        <span>مدت بازی</span>
+        <strong id="lobbyDuration">۷ روز</strong>
+      </div>
+
       <h3>بازیکنان حاضر</h3>
       <div id="playerList" class="player-list"></div>
 
@@ -113,6 +131,25 @@
       <div id="myFlag" class="big-flag">🌍</div>
     </div>
 
+    <div class="panel">
+      <h3>⏳ زمان و دوره تاریخی</h3>
+
+      <div class="info-row">
+        <span>دوره تاریخی فعلی</span>
+        <strong id="era">عصر باستان</strong>
+      </div>
+
+      <div class="info-row">
+        <span>مدت بازی</span>
+        <strong id="gameDuration">۷ روز</strong>
+      </div>
+
+      <div class="info-row">
+        <span>وضعیت زمان</span>
+        <strong id="gameTimeStatus">در حال اجرا</strong>
+      </div>
+    </div>
+
     <div class="stats-grid">
       <div class="stat-card">
         <span>💰 پول</span>
@@ -133,10 +170,6 @@
       <div class="stat-card">
         <span>😊 رضایت</span>
         <strong id="happiness">۰</strong>
-      </div>
-      <div class="stat-card">
-        <span>🏛️ دوره تاریخی</span>
-        <strong id="era">۱</strong>
       </div>
     </div>
 

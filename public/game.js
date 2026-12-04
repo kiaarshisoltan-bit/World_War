@@ -3,11 +3,10 @@
 
 // ================================================
 // WORLD WAR - CLIENT GAME ENGINE
-// Version 2.1
+// Version 2.2
 // ================================================
 
 const socket = io();
-
 const $ = id => document.getElementById(id);
 
 let currentRoom = null;
@@ -15,6 +14,14 @@ let currentPrivateState = null;
 let countries = [];
 let currentPlayerId = localStorage.getItem("ww_player_id");
 let currentPlayerName = localStorage.getItem("ww_player_name") || "";
+
+const eraNames = {
+  1: "عصر باستان",
+  2: "عصر فلزات",
+  3: "عصر صنعتی",
+  4: "عصر مدرن",
+  5: "عصر پیشرفته"
+};
 
 const resourceNames = {
   wood: "🪵 چوب",
@@ -34,9 +41,10 @@ const buildingNames = {
   houses: "🏠 خانه"
 };
 
-// ================================================
-// GENERAL FUNCTIONS
-// ================================================
+function durationText(days) {
+  if (Number(days) === 0) return "بدون محدودیت زمانی";
+  return `${formatNumber(days)} روز`;
+}
 
 function showMessage(id, message, error = false) {
   const element = $(id);
@@ -98,6 +106,10 @@ async function loadCountries() {
 
     countries = await response.json();
     renderCountries();
+
+    if (currentRoom) {
+      renderPlayers(currentRoom);
+    }
   } catch (error) {
     console.error(error);
     showMessage("lobbyMessage", "دریافت فهرست کشورها ناموفق بود.", true);
@@ -111,6 +123,7 @@ async function loadCountries() {
 $("createBtn").addEventListener("click", () => {
   const name = $("playerName").value.trim();
   const capacity = Number($("capacity").value);
+  const durationDays = Number($("durationDays").value);
 
   if (!name) {
     showMessage("homeMessage", "ابتدا نام فرمانروا را وارد کن.", true);
@@ -121,7 +134,8 @@ $("createBtn").addEventListener("click", () => {
 
   socket.emit("createLobby", {
     name,
-    capacity
+    capacity,
+    durationDays
   }, result => {
     if (!result || !result.ok) {
       showMessage(
@@ -137,9 +151,15 @@ $("createBtn").addEventListener("click", () => {
     localStorage.setItem("ww_player_id", currentPlayerId);
     localStorage.setItem("ww_player_name", currentPlayerName);
 
-    currentRoom = result.code;
+    currentRoom = result.room || {
+      code: result.code,
+      players: []
+    };
 
     $("displayRoomCode").textContent = result.code;
+    $("lobbyDuration").textContent = durationText(
+      result.durationDays ?? durationDays
+    );
 
     showScreen("lobbyScreen");
     showMessage("lobbyMessage", "لابی با موفقیت ساخته شد.");
@@ -186,9 +206,15 @@ $("joinBtn").addEventListener("click", () => {
     localStorage.setItem("ww_player_id", currentPlayerId);
     localStorage.setItem("ww_player_name", currentPlayerName);
 
-    currentRoom = result.code;
+    currentRoom = result.room || {
+      code: result.code,
+      players: []
+    };
 
     $("displayRoomCode").textContent = result.code;
+    $("lobbyDuration").textContent = durationText(
+      result.durationDays ?? 7
+    );
 
     showScreen("lobbyScreen");
     showMessage("lobbyMessage", "با موفقیت وارد لابی شدی.");
@@ -204,24 +230,32 @@ $("joinBtn").addEventListener("click", () => {
 socket.on("roomState", room => {
   if (!room) return;
 
-  currentRoom = room.code;
+  currentRoom = room;
 
   $("displayRoomCode").textContent = room.code;
 
   $("playerCount").textContent =
     `${formatNumber(room.players.length)} / ${formatNumber(room.capacity)}`;
 
-  $("roomStatus").textContent =
-    room.status === "waiting"
-      ? "در انتظار بازیکنان"
-      : room.status === "development"
-        ? "دوره توسعه"
-        : room.status;
+  $("lobbyDuration").textContent = durationText(room.durationDays);
+
+  if (room.status === "waiting") {
+    $("roomStatus").textContent = "در انتظار بازیکنان";
+  } else if (room.status === "development") {
+    $("roomStatus").textContent = "دوره توسعه";
+  } else if (room.status === "ended") {
+    $("roomStatus").textContent = "بازی به پایان رسیده است";
+  } else {
+    $("roomStatus").textContent = room.status;
+  }
+
+  window.latestRoomPlayers = room.players || [];
 
   renderPlayers(room);
   renderCountries();
+  updateGameTime(room);
 
-  if (room.status === "development") {
+  if (room.status === "development" || room.status === "ended") {
     $("startBtn").classList.add("hidden");
     showScreen("gameScreen");
   } else {
@@ -298,7 +332,7 @@ function renderCountries() {
       button.classList.add("selected");
     }
 
-    button.disabled = Boolean(owner);
+    button.disabled = Boolean(owner) || currentRoom.status !== "waiting";
 
     const flag = document.createElement("span");
     flag.className = "country-flag";
@@ -335,18 +369,7 @@ function renderCountries() {
   });
 }
 
-// ================================================
-// KEEP LATEST PLAYER LIST
-// ================================================
-
 window.latestRoomPlayers = [];
-
-socket.on("roomState", room => {
-  if (!room) return;
-
-  window.latestRoomPlayers = room.players || [];
-  renderCountries();
-});
 
 // ================================================
 // START GAME
@@ -374,7 +397,6 @@ socket.on("privateState", state => {
   if (!state) return;
 
   currentPrivateState = state;
-
   renderDashboard(state);
 });
 
@@ -399,10 +421,49 @@ function renderDashboard(state) {
   $("happiness").textContent =
     `${formatNumber(state.happiness)}٪`;
 
-  $("era").textContent = formatNumber(state.era);
+  const eraNumber = Number(state.era || 1);
+  $("era").textContent = eraNames[eraNumber] || `دوره ${formatNumber(eraNumber)}`;
+
+  $("gameDuration").textContent = durationText(state.durationDays);
 
   renderResources(state.resources || {});
   renderBuildings(state.buildings || {});
+}
+
+// ================================================
+// GAME TIME DISPLAY
+// ================================================
+
+function updateGameTime(room) {
+  $("gameDuration").textContent = durationText(room.durationDays);
+
+  if (room.status === "ended") {
+    $("gameTimeStatus").textContent = "بازی به پایان رسیده است";
+    return;
+  }
+
+  if (room.durationDays === 0) {
+    $("gameTimeStatus").textContent = "بدون محدودیت زمانی";
+    return;
+  }
+
+  if (room.status === "waiting") {
+    $("gameTimeStatus").textContent = "هنوز شروع نشده";
+    return;
+  }
+
+  if (room.remainingMs != null) {
+    const remaining = Math.max(0, Number(room.remainingMs));
+    const totalSeconds = Math.floor(remaining / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+
+    $("gameTimeStatus").textContent =
+      `${formatNumber(days)} روز، ${formatNumber(hours)} ساعت و ${formatNumber(minutes)} دقیقه`;
+  } else {
+    $("gameTimeStatus").textContent = "در حال اجرا";
+  }
 }
 
 // ================================================
@@ -521,12 +582,12 @@ $("copyCodeBtn").addEventListener("click", async () => {
   if (!currentRoom) return;
 
   try {
-    await navigator.clipboard.writeText(currentRoom);
+    await navigator.clipboard.writeText(currentRoom.code);
     showMessage("lobbyMessage", "کد لابی کپی شد.");
   } catch (error) {
     showMessage(
       "lobbyMessage",
-      `کد لابی: ${currentRoom}`
+      `کد لابی: ${currentRoom.code}`
     );
   }
 });

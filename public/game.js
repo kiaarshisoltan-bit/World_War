@@ -3,7 +3,7 @@
 
 // ================================================
 // WORLD WAR - CLIENT GAME ENGINE
-// Version 2.0
+// Version 2.1
 // ================================================
 
 const socket = io();
@@ -33,6 +33,10 @@ const buildingNames = {
   mines: "⛏️ معدن",
   houses: "🏠 خانه"
 };
+
+// ================================================
+// GENERAL FUNCTIONS
+// ================================================
 
 function showMessage(id, message, error = false) {
   const element = $(id);
@@ -203,6 +207,7 @@ socket.on("roomState", room => {
   currentRoom = room.code;
 
   $("displayRoomCode").textContent = room.code;
+
   $("playerCount").textContent =
     `${formatNumber(room.players.length)} / ${formatNumber(room.capacity)}`;
 
@@ -225,6 +230,10 @@ socket.on("roomState", room => {
   }
 });
 
+// ================================================
+// RENDER PLAYERS
+// ================================================
+
 function renderPlayers(room) {
   const container = $("playerList");
   container.replaceChildren();
@@ -237,14 +246,16 @@ function renderPlayers(room) {
 
     const playerName =
       player.id === currentPlayerId
-        ? currentPlayerName || "شما"
-        : `بازیکن ${index + 1}`;
+        ? "شما (" + (player.name || currentPlayerName) + ")"
+        : player.name || `بازیکن ${index + 1}`;
 
     const name = document.createElement("strong");
+
     name.textContent =
       `${player.id === room.ownerId ? "👑 " : ""}${playerName}`;
 
     const countryName = document.createElement("small");
+
     countryName.textContent = country
       ? `${country.flag} ${country.name}`
       : "هنوز کشوری انتخاب نکرده است";
@@ -297,6 +308,7 @@ function renderCountries() {
     name.textContent = country.name;
 
     const status = document.createElement("small");
+
     status.textContent = owner
       ? "انتخاب شده"
       : selectedCountry === country.id
@@ -323,9 +335,15 @@ function renderCountries() {
   });
 }
 
-// Keep the latest public player list for country rendering.
+// ================================================
+// KEEP LATEST PLAYER LIST
+// ================================================
+
+window.latestRoomPlayers = [];
+
 socket.on("roomState", room => {
   if (!room) return;
+
   window.latestRoomPlayers = room.players || [];
   renderCountries();
 });
@@ -360,6 +378,10 @@ socket.on("privateState", state => {
   renderDashboard(state);
 });
 
+// ================================================
+// DASHBOARD
+// ================================================
+
 function renderDashboard(state) {
   const country = state.country;
 
@@ -373,6 +395,7 @@ function renderDashboard(state) {
   $("population").textContent = formatNumber(state.population);
   $("housing").textContent = formatNumber(state.housing);
   $("food").textContent = formatNumber(state.food);
+
   $("happiness").textContent =
     `${formatNumber(state.happiness)}٪`;
 
@@ -381,6 +404,10 @@ function renderDashboard(state) {
   renderResources(state.resources || {});
   renderBuildings(state.buildings || {});
 }
+
+// ================================================
+// RENDER RESOURCES
+// ================================================
 
 function renderResources(resources) {
   const container = $("resourceList");
@@ -400,6 +427,10 @@ function renderResources(resources) {
     container.appendChild(item);
   });
 }
+
+// ================================================
+// RENDER BUILDINGS
+// ================================================
 
 function renderBuildings(buildings) {
   const container = $("buildingList");
@@ -453,6 +484,36 @@ $("buildHouseBtn").addEventListener("click", () => {
 });
 
 // ================================================
+// PRODUCTION BUILDINGS
+// ================================================
+
+function buildEconomicBuilding(eventName, successMessage) {
+  socket.emit(eventName, result => {
+    if (result?.ok) {
+      showMessage("gameMessage", successMessage);
+    } else {
+      showMessage(
+        "gameMessage",
+        result?.error || "ساخت ساختمان انجام نشد.",
+        true
+      );
+    }
+  });
+}
+
+$("buildFarmBtn").addEventListener("click", () => {
+  buildEconomicBuilding("buildFarm", "مزرعه ساخته شد!");
+});
+
+$("buildLumbermillBtn").addEventListener("click", () => {
+  buildEconomicBuilding("buildLumbermill", "کارخانه چوب‌بری ساخته شد!");
+});
+
+$("buildMineBtn").addEventListener("click", () => {
+  buildEconomicBuilding("buildMine", "معدن ساخته شد!");
+});
+
+// ================================================
 // COPY INVITATION CODE
 // ================================================
 
@@ -500,8 +561,6 @@ $("backHomeBtn").addEventListener("click", leaveCurrentRoom);
 // ================================================
 // INITIALIZATION
 // ================================================
-
-window.latestRoomPlayers = [];
 
 showScreen("homeScreen");
 

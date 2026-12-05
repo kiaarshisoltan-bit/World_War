@@ -133,17 +133,14 @@
 
     <div class="panel">
       <h3>⏳ زمان و دوره تاریخی</h3>
-
       <div class="info-row">
         <span>دوره تاریخی فعلی</span>
         <strong id="era">عصر باستان</strong>
       </div>
-
       <div class="info-row">
         <span>مدت بازی</span>
         <strong id="gameDuration">۷ روز</strong>
       </div>
-
       <div class="info-row">
         <span>وضعیت زمان</span>
         <strong id="gameTimeStatus">در حال اجرا</strong>
@@ -152,7 +149,7 @@
 
     <div class="stats-grid">
       <div class="stat-card">
-        <span>💰 پول</span>
+        <span>💰 خزانه</span>
         <strong id="money">۰</strong>
       </div>
       <div class="stat-card">
@@ -164,33 +161,75 @@
         <strong id="housing">۰</strong>
       </div>
       <div class="stat-card">
-        <span>🌾 غذا</span>
+        <span>🍞 ذخیره غذا</span>
         <strong id="food">۰</strong>
       </div>
       <div class="stat-card">
         <span>😊 رضایت</span>
         <strong id="happiness">۰</strong>
       </div>
+      <div class="stat-card">
+        <span>👷 نیروی کار آزاد</span>
+        <strong id="workforce">۰</strong>
+      </div>
     </div>
 
     <div class="panel">
-      <h3>منابع کشور</h3>
+      <h3>📊 وضعیت نیروی کار</h3>
+      <div class="info-row">
+        <span>نیروی کار قابل استفاده</span>
+        <strong id="availableWorkers">۰</strong>
+      </div>
+      <div class="info-row">
+        <span>نیروی کار مشغول</span>
+        <strong id="employedWorkers">۰</strong>
+      </div>
+      <div class="info-row">
+        <span>نیروی کار آزاد</span>
+        <strong id="freeWorkers">۰</strong>
+      </div>
+      <p class="muted">هر ساختمان برای تولید به نیروی کار نیاز دارد. اگر نیروی کار کافی نباشد، تولید آن کاهش می‌یابد.</p>
+    </div>
+
+    <div class="panel">
+      <h3>💰 مالیات و خزانه</h3>
+      <div class="info-row">
+        <span>نرخ مالیات</span>
+        <strong id="taxRateLabel">۱۰٪</strong>
+      </div>
+      <label for="taxRateSelect">تعیین نرخ مالیات</label>
+      <select id="taxRateSelect">
+        <option value="5">۵ درصد</option>
+        <option value="10" selected>۱۰ درصد</option>
+        <option value="15">۱۵ درصد</option>
+        <option value="20">۲۰ درصد</option>
+      </select>
+      <button id="setTaxBtn" class="secondary">ثبت نرخ مالیات</button>
+      <p class="muted">مالیات بیشتر درآمد را افزایش می‌دهد، اما می‌تواند رضایت مردم را کاهش دهد.</p>
+      <div class="info-row">
+        <span>ظرفیت انبار</span>
+        <strong id="storageCapacity">۵۰۰</strong>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>📦 منابع کشور</h3>
       <div id="resourceList" class="resource-grid"></div>
     </div>
 
     <div class="panel">
-      <h3>ساختمان‌های کشور</h3>
+      <h3>🏛️ ساختمان‌های کشور</h3>
       <div id="buildingList" class="resource-grid"></div>
     </div>
 
     <div class="panel">
       <h3>🏗️ توسعه و ساخت‌وساز</h3>
-      <p class="muted">با مصرف منابع، صنایع کشور خودت را گسترش بده.</p>
+      <p class="muted">ساختمان‌ها برای فعالیت به منابع و نیروی کار نیاز دارند.</p>
 
       <div class="action-card">
         <div>
-          <strong>🌾 ساخت مزرعه</strong>
-          <p>هزینه: ۳۰ چوب و ۲۰ سنگ | افزایش تولید غذا</p>
+          <strong>🌾 مزرعه</strong>
+          <p>هزینه: ۳۰ چوب و ۲۰ سنگ | تولید گندم</p>
         </div>
         <button id="buildFarmBtn" class="secondary">ساخت</button>
       </div>
@@ -198,23 +237,62 @@
       <div class="action-card">
         <div>
           <strong>🪵 کارخانه چوب‌بری</strong>
-          <p>هزینه: ۲۵ چوب و ۱۰ سنگ | افزایش تولید چوب</p>
+          <p>هزینه: ۲۵ چوب و ۱۰ سنگ | تولید چوب</p>
         </div>
         <button id="buildLumbermillBtn" class="secondary">ساخت</button>
       </div>
 
       <div class="action-card">
         <div>
-          <strong>⛏️ ساخت معدن</strong>
-          <p>هزینه: ۳۰ چوب و ۲۵ سنگ | افزایش تولید سنگ</p>
+          <strong>⛏️ معدن سنگ</strong>
+          <p>هزینه: ۳۰ چوب و ۲۵ سنگ | تولید سنگ</p>
         </div>
         <button id="buildMineBtn" class="secondary">ساخت</button>
+      </div>
+
+      <div class="action-card">
+        <div>
+          <strong>⚙️ آسیاب</strong>
+          <p>هزینه: ۴۰ چوب و ۲۵ سنگ | تبدیل گندم به آرد</p>
+        </div>
+        <button id="buildMillBtn" class="secondary">ساخت</button>
+      </div>
+
+      <div class="action-card">
+        <div>
+          <strong>🍞 نانوایی</strong>
+          <p>هزینه: ۳۵ چوب و ۲۰ سنگ | تبدیل آرد به غذا</p>
+        </div>
+        <button id="buildBakeryBtn" class="secondary">ساخت</button>
+      </div>
+
+      <div class="action-card">
+        <div>
+          <strong>🪚 اره‌خانه</strong>
+          <p>هزینه: ۳۵ چوب و ۲۰ سنگ | تبدیل چوب به تخته</p>
+        </div>
+        <button id="buildSawmillBtn" class="secondary">ساخت</button>
+      </div>
+
+      <div class="action-card">
+        <div>
+          <strong>🏠 خانه</strong>
+          <p>هزینه: ۲۰ چوب و ۱۵ سنگ | افزایش ظرفیت مسکن به‌اندازه ۵ نفر</p>
+        </div>
+        <button id="buildHouseBtn" class="secondary">ساخت</button>
+      </div>
+
+      <div class="action-card">
+        <div>
+          <strong>🏬 انبار</strong>
+          <p>هزینه: ۵۰ چوب و ۴۰ سنگ | افزایش ظرفیت انبار به‌اندازه ۵۰۰</p>
+        </div>
+        <button id="buildWarehouseBtn" class="secondary">ساخت</button>
       </div>
     </div>
 
     <div class="panel">
-      <h3>مدیریت اقتصادی</h3>
-
+      <h3>🛒 تجارت و خرید منابع</h3>
       <div class="action-card">
         <div>
           <strong>خرید آهن</strong>
@@ -222,15 +300,6 @@
         </div>
         <button id="buyIronBtn" class="secondary">خرید</button>
       </div>
-
-      <div class="action-card">
-        <div>
-          <strong>ساخت خانه</strong>
-          <p>۲۰ چوب و ۱۵ سنگ مصرف کن و ۵ واحد ظرفیت مسکن اضافه کن.</p>
-        </div>
-        <button id="buildHouseBtn" class="secondary">ساخت</button>
-      </div>
-
       <p id="gameMessage" class="message"></p>
     </div>
 

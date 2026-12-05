@@ -3,7 +3,7 @@
 
 // ================================================
 // WORLD WAR - CLIENT GAME ENGINE
-// Version 2.2
+// Version 2.3 - ECONOMY UPDATE
 // ================================================
 
 const socket = io();
@@ -27,6 +27,9 @@ const resourceNames = {
   wood: "🪵 چوب",
   stone: "🪨 سنگ",
   wheat: "🌾 گندم",
+  flour: "⚙️ آرد",
+  food: "🍞 غذا",
+  planks: "🪚 تخته",
   iron: "⚙️ آهن",
   gold: "🪙 طلا",
   copper: "🟠 مس",
@@ -38,7 +41,11 @@ const buildingNames = {
   farms: "🌾 مزرعه",
   lumbermills: "🪵 کارخانه چوب‌بری",
   mines: "⛏️ معدن",
-  houses: "🏠 خانه"
+  houses: "🏠 خانه",
+  mills: "⚙️ آسیاب",
+  bakeries: "🍞 نانوایی",
+  sawmills: "🪚 اره‌خانه",
+  warehouses: "🏬 انبار"
 };
 
 function durationText(days) {
@@ -61,7 +68,10 @@ function showScreen(screenId) {
 }
 
 function formatNumber(value) {
-  return Number(value || 0).toLocaleString("fa-IR");
+  const n = Number(value || 0);
+  return n.toLocaleString("fa-IR", {
+    maximumFractionDigits: 2
+  });
 }
 
 function setConnectionStatus(connected, message = "") {
@@ -417,14 +427,28 @@ function renderDashboard(state) {
   $("population").textContent = formatNumber(state.population);
   $("housing").textContent = formatNumber(state.housing);
   $("food").textContent = formatNumber(state.food);
-
-  $("happiness").textContent =
-    `${formatNumber(state.happiness)}٪`;
+  $("happiness").textContent = `${formatNumber(state.happiness)}٪`;
 
   const eraNumber = Number(state.era || 1);
   $("era").textContent = eraNames[eraNumber] || `دوره ${formatNumber(eraNumber)}`;
 
   $("gameDuration").textContent = durationText(state.durationDays);
+
+  const economy = state.economy || {};
+  const workers = economy.workers || {};
+
+  $("workforce").textContent = formatNumber(workers.free || 0);
+  $("availableWorkers").textContent = formatNumber(workers.available || 0);
+  $("employedWorkers").textContent = formatNumber(workers.employed || 0);
+  $("freeWorkers").textContent = formatNumber(workers.free || 0);
+
+  const taxRate = Number(economy.taxRate ?? 10);
+  $("taxRateLabel").textContent = `${formatNumber(taxRate)}٪`;
+  $("taxRateSelect").value = String(taxRate);
+
+  $("storageCapacity").textContent = formatNumber(
+    economy.storageCapacity || 500
+  );
 
   renderResources(state.resources || {});
   renderBuildings(state.buildings || {});
@@ -513,65 +537,85 @@ function renderBuildings(buildings) {
 }
 
 // ================================================
-// ECONOMY ACTIONS
+// GENERIC ECONOMY ACTION
 // ================================================
 
-$("buyIronBtn").addEventListener("click", () => {
-  socket.emit("buyIron", result => {
-    if (result?.ok) {
-      showMessage("gameMessage", "۱۰ واحد آهن خریداری شد.");
-    } else {
-      showMessage(
-        "gameMessage",
-        result?.error || "خرید انجام نشد.",
-        true
-      );
-    }
-  });
-});
-
-$("buildHouseBtn").addEventListener("click", () => {
-  socket.emit("buildHouse", result => {
-    if (result?.ok) {
-      showMessage("gameMessage", "خانه با موفقیت ساخته شد.");
-    } else {
-      showMessage(
-        "gameMessage",
-        result?.error || "ساخت خانه انجام نشد.",
-        true
-      );
-    }
-  });
-});
-
-// ================================================
-// PRODUCTION BUILDINGS
-// ================================================
-
-function buildEconomicBuilding(eventName, successMessage) {
+function runEconomyAction(eventName, successMessage) {
   socket.emit(eventName, result => {
     if (result?.ok) {
-      showMessage("gameMessage", successMessage);
+      showMessage("gameMessage", result.message || successMessage);
     } else {
       showMessage(
         "gameMessage",
-        result?.error || "ساخت ساختمان انجام نشد.",
+        result?.error || "عملیات انجام نشد.",
         true
       );
     }
   });
 }
 
+// ================================================
+// BUILDING ACTIONS
+// ================================================
+
 $("buildFarmBtn").addEventListener("click", () => {
-  buildEconomicBuilding("buildFarm", "مزرعه ساخته شد!");
+  runEconomyAction("buildFarm", "مزرعه ساخته شد.");
 });
 
 $("buildLumbermillBtn").addEventListener("click", () => {
-  buildEconomicBuilding("buildLumbermill", "کارخانه چوب‌بری ساخته شد!");
+  runEconomyAction("buildLumbermill", "کارخانه چوب‌بری ساخته شد.");
 });
 
 $("buildMineBtn").addEventListener("click", () => {
-  buildEconomicBuilding("buildMine", "معدن ساخته شد!");
+  runEconomyAction("buildMine", "معدن ساخته شد.");
+});
+
+$("buildMillBtn").addEventListener("click", () => {
+  runEconomyAction("buildMill", "آسیاب ساخته شد.");
+});
+
+$("buildBakeryBtn").addEventListener("click", () => {
+  runEconomyAction("buildBakery", "نانوایی ساخته شد.");
+});
+
+$("buildSawmillBtn").addEventListener("click", () => {
+  runEconomyAction("buildSawmill", "اره‌خانه ساخته شد.");
+});
+
+$("buildWarehouseBtn").addEventListener("click", () => {
+  runEconomyAction("buildWarehouse", "انبار ساخته شد.");
+});
+
+$("buildHouseBtn").addEventListener("click", () => {
+  runEconomyAction("buildHouse", "خانه ساخته شد.");
+});
+
+// ================================================
+// TAX RATE
+// ================================================
+
+$("setTaxBtn").addEventListener("click", () => {
+  const taxRate = Number($("taxRateSelect").value);
+
+  socket.emit("setTaxRate", taxRate, result => {
+    if (result?.ok) {
+      showMessage("gameMessage", "نرخ مالیات با موفقیت تغییر کرد.");
+    } else {
+      showMessage(
+        "gameMessage",
+        result?.error || "تغییر مالیات انجام نشد.",
+        true
+      );
+    }
+  });
+});
+
+// ================================================
+// BUY IRON
+// ================================================
+
+$("buyIronBtn").addEventListener("click", () => {
+  runEconomyAction("buyIron", "۱۰ واحد آهن خریداری شد.");
 });
 
 // ================================================
@@ -629,4 +673,4 @@ if (currentPlayerName) {
   $("playerName").value = currentPlayerName;
 }
 
-console.log("WORLD WAR game client loaded.");
+console.log("WORLD WAR economy client loaded.");

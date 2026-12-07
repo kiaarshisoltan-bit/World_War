@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -6,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
   <title>WORLD WAR | جنگ جهانی</title>
+
   <link rel="stylesheet" href="style.css">
+
+  <!-- کتابخانه نقشه -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  >
 </head>
 <body>
 
@@ -111,7 +117,23 @@
       <h3>بازیکنان حاضر</h3>
       <div id="playerList" class="player-list"></div>
 
-      <h3>انتخاب کشور</h3>
+      <h3>🌍 نقشه انتخاب کشور</h3>
+      <p class="muted">
+        روی کشور موردنظرت در نقشه بزن. برای بزرگ‌نمایی از دو انگشت یا دکمه‌های نقشه استفاده کن.
+      </p>
+
+      <div class="map-legend">
+        <span><i class="legend-free"></i> کشور آزاد</span>
+        <span><i class="legend-mine"></i> کشور شما</span>
+        <span><i class="legend-taken"></i> کشور بازیکن دیگر</span>
+      </div>
+
+      <div id="worldMap" class="world-map"></div>
+      <p id="mapStatus" class="map-status">
+        نقشه در حال آماده‌سازی است...
+      </p>
+
+      <h3>انتخاب کشور از فهرست</h3>
       <p class="muted">هر کشور فقط توسط یک بازیکن قابل انتخاب است.</p>
       <div id="countryList" class="country-grid"></div>
 
@@ -314,8 +336,12 @@
   <small>بازی راهبردی آنلاین</small>
 </footer>
 
+<!-- کتابخانه نقشه باید قبل از map.js بارگذاری شود -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script src="/socket.io/socket.io.js"></script>
 <script src="game.js"></script>
+<script src="map.js"></script>
 
 </body>
 </html>

@@ -3,10 +3,20 @@
 
 // ================================================
 // WORLD WAR - CLIENT GAME ENGINE
-// Version 2.3 - ECONOMY UPDATE
+// Version 2.4 - STABLE POLLING CONNECTION
 // ================================================
 
-const socket = io();
+// استفاده از polling و غیرفعال کردن ارتقا به WebSocket
+const socket = io({
+  transports: ["polling"],
+  upgrade: false,
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
+  timeout: 20000
+});
+
 const $ = id => document.getElementById(id);
 
 let currentRoom = null;
@@ -63,7 +73,10 @@ function showMessage(id, message, error = false) {
 
 function showScreen(screenId) {
   ["homeScreen", "lobbyScreen", "gameScreen"].forEach(id => {
-    $(id).classList.toggle("hidden", id !== screenId);
+    const element = $(id);
+    if (element) {
+      element.classList.toggle("hidden", id !== screenId);
+    }
   });
 }
 
@@ -76,6 +89,7 @@ function formatNumber(value) {
 
 function setConnectionStatus(connected, message = "") {
   const element = $("connectionStatus");
+  if (!element) return;
 
   if (connected) {
     element.textContent = message || "متصل به سرور";
@@ -91,16 +105,56 @@ function setConnectionStatus(connected, message = "") {
 // ================================================
 
 socket.on("connect", () => {
+  console.log("WORLD WAR connected:", socket.id);
   setConnectionStatus(true);
 });
 
-socket.on("disconnect", () => {
-  setConnectionStatus(false);
+socket.on("disconnect", reason => {
+  console.warn("WORLD WAR disconnected:", reason);
+  setConnectionStatus(false, "اتصال قطع است");
 });
 
-socket.on("connect_error", () => {
+socket.on("connect_error", error => {
+  console.error("WORLD WAR connection error:", error.message);
   setConnectionStatus(false, "خطا در اتصال");
 });
+
+socket.io.on("reconnect_attempt", attempt => {
+  console.log("WORLD WAR reconnect attempt:", attempt);
+  setConnectionStatus(false, "در حال اتصال مجدد...");
+});
+
+socket.io.on("reconnect", attempt => {
+  console.log("WORLD WAR reconnected after attempts:", attempt);
+  setConnectionStatus(true);
+});
+
+socket.io.on("reconnect_error", error => {
+  console.error("WORLD WAR reconnect error:", error.message);
+});
+
+socket.io.on("reconnect_failed", () => {
+  console.error("WORLD WAR reconnection failed.");
+  setConnectionStatus(false, "اتصال برقرار نشد");
+});
+
+// ================================================
+// SOCKET ACTION HELPER
+// ================================================
+
+function emitAction(eventName, ...args) {
+  if (!socket.connected) {
+    showMessage(
+      currentRoom ? "lobbyMessage" : "homeMessage",
+      "اتصال به سرور برقرار نیست. کمی صبر کن و دوباره تلاش کن.",
+      true
+    );
+    return false;
+  }
+
+  socket.emit(eventName, ...args);
+  return true;
+}
 
 // ================================================
 // LOAD COUNTRIES
@@ -142,7 +196,7 @@ $("createBtn").addEventListener("click", () => {
 
   currentPlayerName = name;
 
-  socket.emit("createLobby", {
+  emitAction("createLobby", {
     name,
     capacity,
     durationDays
@@ -198,7 +252,7 @@ $("joinBtn").addEventListener("click", () => {
 
   currentPlayerName = name;
 
-  socket.emit("joinLobby", {
+  emitAction("joinLobby", {
     name,
     code
   }, result => {
@@ -362,7 +416,7 @@ function renderCountries() {
     button.append(flag, name, status);
 
     button.addEventListener("click", () => {
-      socket.emit("chooseCountry", country.id, result => {
+      emitAction("chooseCountry", country.id, result => {
         if (result?.ok) {
           showMessage("lobbyMessage", `کشور ${country.name} انتخاب شد.`);
         } else {
@@ -386,7 +440,7 @@ window.latestRoomPlayers = [];
 // ================================================
 
 $("startBtn").addEventListener("click", () => {
-  socket.emit("startGame", result => {
+  emitAction("startGame", result => {
     if (result?.ok) {
       showMessage("lobbyMessage", "بازی شروع شد!");
     } else {
@@ -541,7 +595,7 @@ function renderBuildings(buildings) {
 // ================================================
 
 function runEconomyAction(eventName, successMessage) {
-  socket.emit(eventName, result => {
+  emitAction(eventName, result => {
     if (result?.ok) {
       showMessage("gameMessage", result.message || successMessage);
     } else {
@@ -597,7 +651,7 @@ $("buildHouseBtn").addEventListener("click", () => {
 $("setTaxBtn").addEventListener("click", () => {
   const taxRate = Number($("taxRateSelect").value);
 
-  socket.emit("setTaxRate", taxRate, result => {
+  emitAction("setTaxRate", taxRate, result => {
     if (result?.ok) {
       showMessage("gameMessage", "نرخ مالیات با موفقیت تغییر کرد.");
     } else {
@@ -641,7 +695,7 @@ $("copyCodeBtn").addEventListener("click", async () => {
 // ================================================
 
 function leaveCurrentRoom() {
-  socket.emit("leaveLobby", result => {
+  emitAction("leaveLobby", result => {
     if (!result?.ok) {
       showMessage(
         "gameMessage",
@@ -673,4 +727,4 @@ if (currentPlayerName) {
   $("playerName").value = currentPlayerName;
 }
 
-console.log("WORLD WAR economy client loaded.");
+console.log("WORLD WAR stable polling client loaded.");

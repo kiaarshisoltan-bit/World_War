@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -6,7 +7,7 @@
   <meta name="theme-color" content="#071426">
   <title>WORLD WAR | جنگ جهانی</title>
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 
   <!-- کتابخانه نقشه -->
   <link
@@ -339,9 +340,14 @@
 <!-- کتابخانه نقشه باید قبل از map.js بارگذاری شود -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
+<!-- اتصال Socket.IO -->
 <script src="/socket.io/socket.io.js"></script>
-<script src="game.js"></script>
-<script src="map.js"></script>
+
+<!-- نسخه جدید فایل اصلی بازی -->
+<script src="/game.js?v=2.5"></script>
+
+<!-- فایل نقشه -->
+<script src="/map.js?v=2.5"></script>
 
 </body>
 </html>

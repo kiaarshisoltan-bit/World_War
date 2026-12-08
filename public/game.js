@@ -1,9 +1,8 @@
-
 "use strict";
 
 // ================================================
 // WORLD WAR - CLIENT GAME ENGINE
-// Version 2.4 - STABLE POLLING CONNECTION
+// Version 2.5 - SESSION AUTO RECOVERY
 // ================================================
 
 // استفاده از polling و غیرفعال کردن ارتقا به WebSocket
@@ -106,7 +105,43 @@ function setConnectionStatus(connected, message = "") {
 
 socket.on("connect", () => {
   console.log("WORLD WAR connected:", socket.id);
-  setConnectionStatus(true);
+
+  if (!currentPlayerId) {
+    setConnectionStatus(true);
+    return;
+  }
+
+  setConnectionStatus(true, "اتصال برقرار شد؛ در حال بازیابی نشست...");
+
+  socket.emit("resumeSession", currentPlayerId, result => {
+    if (!result?.ok) {
+      console.warn("WORLD WAR session could not be resumed:", result?.error);
+
+      currentPlayerId = null;
+      currentRoom = null;
+      currentPrivateState = null;
+      window.latestRoomPlayers = [];
+
+      localStorage.removeItem("ww_player_id");
+
+      showScreen("homeScreen");
+      setConnectionStatus(true);
+      showMessage(
+        "homeMessage",
+        result?.error || "نشست قبلی پیدا نشد؛ دوباره وارد لابی شو.",
+        true
+      );
+      return;
+    }
+
+    currentPlayerId = result.playerId;
+    loadCountries();
+
+    showMessage(
+      result.status === "waiting" ? "lobbyMessage" : "gameMessage",
+      "اتصال دوباره برقرار شد و اطلاعات بازی بازیابی شد."
+    );
+  });
 });
 
 socket.on("disconnect", reason => {
@@ -707,7 +742,10 @@ function leaveCurrentRoom() {
 
     currentRoom = null;
     currentPrivateState = null;
+    currentPlayerId = null;
     window.latestRoomPlayers = [];
+
+    localStorage.removeItem("ww_player_id");
 
     showScreen("homeScreen");
     showMessage("homeMessage", "از لابی خارج شدی.");

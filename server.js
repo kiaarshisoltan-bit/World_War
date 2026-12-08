@@ -1,9 +1,8 @@
-
 "use strict";
 
 // ==================================================
 // WORLD WAR - SERVER ENGINE
-// Version 2.3 - ECONOMY UPDATE
+// Version 2.4 - SESSION RECOVERY
 // ==================================================
 
 const express = require("express");
@@ -789,6 +788,92 @@ io.on("connection", socket => {
   console.log("Player connected:", socket.id);
 
   // -----------------------------------------------
+  // RESUME EXISTING PLAYER SESSION
+  // -----------------------------------------------
+
+  socket.on("resumeSession", async (requestedPlayerId, callback = () => {}) => {
+    try {
+      const playerId = String(requestedPlayerId || "").trim();
+
+      if (!playerId || playerId.length > 64) {
+        return callback({
+          ok: false,
+          error: "شناسه بازیکن معتبر نیست."
+        });
+      }
+
+      let matchedRoom = null;
+      let matchedPlayer = null;
+
+      for (const room of rooms.values()) {
+        const player = room.players.get(playerId);
+
+        if (player) {
+          matchedRoom = room;
+          matchedPlayer = player;
+          break;
+        }
+      }
+
+      if (!matchedRoom || !matchedPlayer) {
+        return callback({
+          ok: false,
+          error: "نشست قبلی پیدا نشد. دوباره وارد لابی شو."
+        });
+      }
+
+      // Replace an older connection without allowing its disconnect
+      // handler to mark the new connection as offline.
+      const previousSocketId = matchedPlayer.socketId;
+
+      if (previousSocketId && previousSocketId !== socket.id) {
+        socketPlayers.delete(previousSocketId);
+
+        const previousSocket = io.sockets.sockets.get(previousSocketId);
+        if (previousSocket) {
+          previousSocket.disconnect(true);
+        }
+      }
+
+      matchedPlayer.socketId = socket.id;
+      socket.join(matchedRoom.code);
+
+      socketPlayers.set(socket.id, {
+        playerId: matchedPlayer.id,
+        roomCode: matchedRoom.code
+      });
+
+      if (matchedRoom.status === "development") {
+        advanceRoomEconomy(matchedRoom);
+      }
+
+      await saveRoom(matchedRoom);
+      refreshRoom(matchedRoom);
+
+      callback({
+        ok: true,
+        code: matchedRoom.code,
+        playerId: matchedPlayer.id,
+        status: matchedRoom.status,
+        durationDays: matchedRoom.durationDays
+      });
+
+      console.log(
+        "Player session resumed:",
+        matchedPlayer.id,
+        "in room:",
+        matchedRoom.code
+      );
+    } catch (error) {
+      console.error("Resume session error:", error);
+      callback({
+        ok: false,
+        error: "بازیابی نشست ناموفق بود. دوباره تلاش کن."
+      });
+    }
+  });
+
+  // -----------------------------------------------
   // CREATE LOBBY
   // -----------------------------------------------
 
@@ -1264,7 +1349,8 @@ io.on("connection", socket => {
     const room = rooms.get(session.roomCode);
     const player = room?.players.get(session.playerId);
 
-    if (player) {
+    // A replaced old socket must never clear the newer active socket.
+    if (player && player.socketId === socket.id) {
       player.socketId = null;
 
       try {
@@ -1293,7 +1379,7 @@ app.get("/health", async (req, res) => {
       ok: true,
       game: "WORLD WAR",
       database: "connected",
-      version: "2.3"
+      version: "2.4"
     });
   } catch (error) {
     res.status(500).json({

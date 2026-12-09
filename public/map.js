@@ -2,8 +2,9 @@
 "use strict";
 
 // ================================================
-// WORLD WAR - INTERACTIVE WORLD MAP
-// نقشه تعاملی جهان
+// WORLD WAR - WORLD OWNERSHIP MAP
+// نقشه سیاسی جهان در صفحه اصلی بازی
+// Version 3.0
 // ================================================
 
 (function () {
@@ -13,26 +14,16 @@
   let latestRoom = null;
   let mapReady = false;
   let mapLoading = false;
+  let countriesLoading = false;
 
-  const countryColors = [
-    "#d49a3b",
-    "#3989c9",
-    "#a56bd1",
-    "#d16b75",
-    "#49a7a0",
-    "#b47d55",
-    "#7c9c4d",
-    "#9278bb",
-    "#ce8150",
-    "#5588a0"
-  ];
+  const $ = id => document.getElementById(id);
 
-  function mapStatus() {
-    return document.getElementById("mapStatus");
-  }
+  // ================================================
+  // STATUS
+  // ================================================
 
   function setMapMessage(message, error = false) {
-    const element = mapStatus();
+    const element = $("mapStatus");
     if (!element) return;
 
     element.textContent = message;
@@ -44,38 +35,42 @@
   }
 
   function getPlayers() {
-    return latestRoom?.players || [];
+    return Array.isArray(latestRoom?.players)
+      ? latestRoom.players
+      : [];
   }
+
+  // ================================================
+  // COUNTRY INFORMATION
+  // ================================================
 
   function findCountry(code) {
     return mapCountries.find(country =>
-      String(country.id).toUpperCase() === code
-    );
+      String(country.id || "").toUpperCase() === code
+    ) || null;
   }
 
   function getOwner(code) {
     return getPlayers().find(player =>
       String(player.countryId || "").toUpperCase() === code
-    );
+    ) || null;
   }
 
-  function getPlayerColor(player) {
-    if (!player) return "#52677e";
+  // رنگ ثابت و اختصاصی برای هر کشور
+  function getCountryColor(code) {
+    let hash = 0;
 
-    if (player.id === getCurrentPlayerId()) {
-      return "#20a879";
+    for (let i = 0; i < code.length; i++) {
+      hash = (hash * 31 + code.charCodeAt(i)) % 360;
     }
 
-    const index = getPlayers().findIndex(
-      item => item.id === player.id
-    );
-
-    return countryColors[
-      Math.max(0, index) % countryColors.length
-    ];
+    return `hsl(${hash}, 65%, 48%)`;
   }
 
-  // تشخیص کد دوحرفی کشور در اطلاعات GeoJSON
+  // ================================================
+  // GEOJSON COUNTRY CODE
+  // ================================================
+
   function getCountryCode(feature) {
     const properties = feature?.properties || {};
 
@@ -101,42 +96,51 @@
     return null;
   }
 
-  // رنگ‌آمیزی کشورها
+  // ================================================
+  // COUNTRY COLORS AND OWNERSHIP
+  // ================================================
+
   function getFeatureStyle(feature) {
     const code = getCountryCode(feature);
-    const country = code ? findCountry(code) : null;
 
-    if (!country) {
+    if (!code) {
       return {
         color: "#34465b",
-        weight: 0.7,
+        weight: 0.5,
         fillColor: "#26394f",
-        fillOpacity: 0.35
+        fillOpacity: 0.2
       };
     }
 
     const owner = getOwner(code);
-
-    if (!owner) {
-      return {
-        color: "#a7b5c5",
-        weight: 0.9,
-        fillColor: "#52677e",
-        fillOpacity: 0.78
-      };
-    }
-
-    const isMine = owner.id === getCurrentPlayerId();
+    const isMine = owner &&
+      owner.id === getCurrentPlayerId();
 
     return {
-      color: isMine ? "#75ffd0" : "#f4d18a",
-      weight: isMine ? 2 : 1.3,
-      fillColor: getPlayerColor(owner),
-      fillOpacity: 0.9
+      // رنگ داخلی هر کشور مستقل و ثابت است.
+      fillColor: getCountryColor(code),
+
+      // مرز کشورها برای نمایش مالکیت متفاوت است.
+      color: !owner
+        ? "#8193a8"
+        : isMine
+          ? "#a4ffe0"
+          : "#ffffff",
+
+      weight: !owner
+        ? 0.7
+        : isMine
+          ? 2.5
+          : 1.6,
+
+      fillOpacity: owner ? 0.95 : 0.65
     };
   }
 
-  // به‌روزرسانی رنگ تمام کشورها
+  // ================================================
+  // REFRESH MAP
+  // ================================================
+
   function refreshMapColors() {
     if (!worldLayer) return;
 
@@ -147,79 +151,28 @@
     });
   }
 
-  // انتخاب کشور از روی نقشه
-  function chooseCountryFromMap(code) {
-    const country = findCountry(code);
+  // ================================================
+  // COUNTRY POPUPS
+  // فقط نمایش اطلاعات؛ بدون انتخاب کشور
+  // ================================================
 
-    if (!country) {
-      setMapMessage(
-        "این کشور در فهرست کشورهای قابل انتخاب بازی نیست.",
-        true
-      );
-      return;
-    }
-
-    if (!latestRoom || latestRoom.status !== "waiting") {
-      setMapMessage(
-        "انتخاب کشور فقط پیش از شروع بازی امکان‌پذیر است.",
-        true
-      );
-      return;
-    }
-
-    const myId = getCurrentPlayerId();
-
-    if (!myId) {
-      setMapMessage(
-        "شناسه بازیکن پیدا نشد. دوباره وارد لابی شو.",
-        true
-      );
-      return;
-    }
-
-    const owner = getOwner(code);
-
-    if (owner && owner.id !== myId) {
-      setMapMessage(
-        `${country.name} قبلاً انتخاب شده است.`,
-        true
-      );
-      return;
-    }
-
-    if (typeof socket === "undefined") {
-      setMapMessage(
-        "اتصال بازی به سرور برقرار نیست.",
-        true
-      );
-      return;
-    }
-
-    setMapMessage(`در حال انتخاب ${country.name}...`);
-
-    socket.emit("chooseCountry", code, result => {
-      if (result?.ok) {
-        setMapMessage(
-          `کشور ${country.flag} ${country.name} انتخاب شد.`
-        );
-      } else {
-        setMapMessage(
-          result?.error || "انتخاب کشور انجام نشد.",
-          true
-        );
-      }
-    });
-  }
-
-  // اطلاعات و کلیک روی هر کشور
   function onCountryFeature(feature, layer) {
     const code = getCountryCode(feature);
-    const country = code ? findCountry(code) : null;
 
-    if (!country) return;
+    if (!code) return;
+
+    const country = findCountry(code);
+
+    const geoName =
+      feature?.properties?.ADMIN ||
+      feature?.properties?.name ||
+      code;
+
+    const countryName = country?.name || geoName;
+    const countryFlag = country?.flag || "";
 
     layer.bindTooltip(
-      `${country.flag || ""} ${country.name}`,
+      `${countryFlag} ${countryName}`,
       {
         sticky: true,
         direction: "top"
@@ -227,49 +180,42 @@
     );
 
     layer.on("click", () => {
-      const currentOwner = getOwner(code);
+      const owner = getOwner(code);
 
-      let detail = "کشور آزاد";
+      let ownershipText = "کشور بدون بازیکن";
 
-      if (currentOwner) {
-        detail =
-          currentOwner.id === getCurrentPlayerId()
-            ? "کشور شما"
-            : "انتخاب‌شده توسط بازیکن دیگر";
+      if (owner) {
+        ownershipText =
+          owner.id === getCurrentPlayerId()
+            ? "کشور تحت فرمان شما"
+            : `تحت فرمان ${owner.name || "بازیکن دیگر"}`;
       }
 
-      const popupContent = document.createElement("div");
-      popupContent.className = "map-popup";
+      const content = document.createElement("div");
+      content.className = "map-popup";
 
       const title = document.createElement("strong");
       title.textContent =
-        `${country.flag || ""} ${country.name}`;
+        `${countryFlag} ${countryName}`;
 
       const status = document.createElement("small");
-      status.textContent = detail;
+      status.textContent = ownershipText;
 
-      popupContent.appendChild(title);
-      popupContent.appendChild(status);
+      content.append(title, status);
 
-      layer.bindPopup(popupContent).openPopup();
-
-      if (
-        currentOwner &&
-        currentOwner.id !== getCurrentPlayerId()
-      ) {
-        setMapMessage(
-          `${country.name} توسط بازیکن دیگری انتخاب شده است.`,
-          true
-        );
-        return;
-      }
-
-      chooseCountryFromMap(code);
+      layer.bindPopup(content).openPopup();
     });
   }
 
-  // دریافت فهرست کشورها از سرور
+  // ================================================
+  // LOAD COUNTRIES FROM SERVER
+  // ================================================
+
   async function loadCountryList() {
+    if (countriesLoading) return;
+
+    countriesLoading = true;
+
     try {
       const response = await fetch("/api/countries");
 
@@ -294,12 +240,18 @@
         "دریافت فهرست کشورها ناموفق بود.",
         true
       );
+
+    } finally {
+      countriesLoading = false;
     }
   }
 
-  // دریافت نقشه واقعی جهان
+  // ================================================
+  // LOAD WORLD GEOJSON
+  // ================================================
+
   async function loadWorldGeoJSON() {
-    if (mapLoading || mapReady) return;
+    if (mapLoading || mapReady || !worldMap) return;
 
     mapLoading = true;
 
@@ -307,7 +259,7 @@
       "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson";
 
     try {
-      setMapMessage("در حال دریافت نقشه جهان...");
+      setMapMessage("در حال دریافت مرز کشورهای جهان...");
 
       const response = await fetch(geoJSONUrl);
 
@@ -317,7 +269,10 @@
 
       const geoData = await response.json();
 
-      if (!geoData || !Array.isArray(geoData.features)) {
+      if (
+        !geoData ||
+        !Array.isArray(geoData.features)
+      ) {
         throw new Error("Invalid GeoJSON data");
       }
 
@@ -331,14 +286,20 @@
       refreshMapColors();
 
       setMapMessage(
-        "نقشه جهان آماده است. روی یک کشور بزن."
+        "نقشه سیاسی جهان آماده است."
       );
+
+      requestAnimationFrame(() => {
+        if (worldMap) {
+          worldMap.invalidateSize(true);
+        }
+      });
 
     } catch (error) {
       console.error("World map error:", error);
 
       setMapMessage(
-        "بارگذاری نقشه ناموفق بود. اتصال اینترنت را بررسی کن.",
+        "بارگذاری نقشه ناموفق بود؛ اتصال اینترنت را بررسی کن.",
         true
       );
 
@@ -347,16 +308,14 @@
     }
   }
 
-  // ساخت نقشه
+  // ================================================
+  // CREATE MAP
+  // ================================================
+
   function createMap() {
-    const mapElement = document.getElementById("worldMap");
+    const mapElement = $("worldMap");
 
     if (!mapElement) return;
-
-    if (worldMap) {
-      worldMap.invalidateSize();
-      return;
-    }
 
     if (typeof L === "undefined") {
       setMapMessage(
@@ -366,60 +325,78 @@
       return;
     }
 
-    worldMap = L.map("worldMap", {
-      center: [25, 15],
-      zoom: 2,
-      minZoom: 2,
-      maxZoom: 7,
-      zoomControl: true,
-      scrollWheelZoom: true,
-      worldCopyJump: true
-    });
+    if (!worldMap) {
+      worldMap = L.map("worldMap", {
+        center: [25, 15],
+        zoom: 2,
+        minZoom: 2,
+        maxZoom: 7,
+        zoomControl: true,
+        scrollWheelZoom: true,
+        worldCopyJump: true
+      });
 
-    L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-      {
-        subdomains: "abcd",
-        maxZoom: 19,
-        attribution:
-          '&copy; OpenStreetMap &copy; CARTO'
-      }
-    ).addTo(worldMap);
+      L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        {
+          subdomains: "abcd",
+          maxZoom: 19,
+          attribution:
+            "&copy; OpenStreetMap &copy; CARTO"
+        }
+      ).addTo(worldMap);
 
-    loadWorldGeoJSON();
+      loadWorldGeoJSON();
 
-    requestAnimationFrame(() => {
-      if (worldMap) {
-        worldMap.invalidateSize();
-      }
-    });
+    } else {
+      requestAnimationFrame(() => {
+        if (worldMap) {
+          worldMap.invalidateSize(true);
+        }
+      });
+    }
   }
 
-  // دریافت وضعیت لابی
-  function listenToGame() {
-    if (typeof socket === "undefined") return;
+  // ================================================
+  // ROOM STATE
+  // ================================================
 
-    socket.on("roomState", room => {
-      if (!room) return;
+  function handleRoomState(room) {
+    if (!room) return;
 
-      latestRoom = room;
+    latestRoom = room;
 
+    // نقشه فقط بعد از شروع بازی ساخته می‌شود.
+    // در صفحه انتخاب کشور هیچ نقشه‌ای نمایش داده نمی‌شود.
+    if (
+      room.status === "development" ||
+      room.status === "ended"
+    ) {
       createMap();
       refreshMapColors();
-    });
+
+      setTimeout(() => {
+        if (worldMap) {
+          worldMap.invalidateSize(true);
+        }
+      }, 300);
+    }
   }
 
-  // راه‌اندازی مستقل نقشه
-  function initializeMap() {
-    createMap();
-    loadCountryList();
-    listenToGame();
+  // ================================================
+  // INITIALIZATION
+  // ================================================
 
-    setTimeout(() => {
-      if (worldMap) {
-        worldMap.invalidateSize();
-      }
-    }, 500);
+  function initializeMap() {
+    loadCountryList();
+
+    if (typeof socket !== "undefined") {
+      socket.on("roomState", handleRoomState);
+    }
+
+    console.log(
+      "WORLD WAR ownership map version 3.0 loaded."
+    );
   }
 
   if (document.readyState === "loading") {
@@ -430,7 +407,5 @@
   } else {
     initializeMap();
   }
-
-  console.log("WORLD WAR interactive world map loaded.");
 
 })();

@@ -1,3 +1,4 @@
+
 "use strict";
 
 // ================================================
@@ -223,6 +224,8 @@ $("createBtn").addEventListener("click", () => {
   const name = $("playerName").value.trim();
   const capacity = Number($("capacity").value);
   const durationDays = Number($("durationDays").value);
+  const warStartRatio = Number($("warStartRatio").value);
+  const peaceDays = Number($("peaceDays").value);
 
   if (!name) {
     showMessage("homeMessage", "ابتدا نام فرمانروا را وارد کن.", true);
@@ -234,7 +237,9 @@ $("createBtn").addEventListener("click", () => {
   emitAction("createLobby", {
     name,
     capacity,
-    durationDays
+    durationDays,
+    warStartRatio,
+    peaceDays
   }, result => {
     if (!result || !result.ok) {
       showMessage(
@@ -341,7 +346,9 @@ socket.on("roomState", room => {
   if (room.status === "waiting") {
     $("roomStatus").textContent = "در انتظار بازیکنان";
   } else if (room.status === "development") {
-    $("roomStatus").textContent = "دوره توسعه";
+    $("roomStatus").textContent = room.warPhase === "war"
+      ? "دوره جنگ"
+      : "دوره صلح و توسعه";
   } else if (room.status === "ended") {
     $("roomStatus").textContent = "بازی به پایان رسیده است";
   } else {
@@ -353,6 +360,7 @@ socket.on("roomState", room => {
   renderPlayers(room);
   renderCountries();
   updateGameTime(room);
+  updateWarDisplay(room);
 
   if (room.status === "development" || room.status === "ended") {
     $("startBtn").classList.add("hidden");
@@ -362,6 +370,39 @@ socket.on("roomState", room => {
     showScreen("lobbyScreen");
   }
 });
+
+
+function updateWarDisplay(room) {
+  const phase = $("warStatus");
+  const countdown = $("warTimeStatus");
+  if (!phase || !countdown) return;
+
+  if (room.status === "ended") {
+    phase.textContent = "بازی پایان یافته";
+    countdown.textContent = "—";
+    return;
+  }
+
+  if (room.status === "waiting") {
+    phase.textContent = "هنوز شروع نشده";
+    countdown.textContent = "پس از شروع بازی محاسبه می‌شود";
+    return;
+  }
+
+  if (room.warPhase === "war" || room.warStartedAt) {
+    phase.textContent = "دوره جنگ آغاز شده است";
+    countdown.textContent = "مرحله جنگ فعال است";
+    return;
+  }
+
+  phase.textContent = "دوره صلح";
+  const ms = Math.max(0, Number(room.warRemainingMs || 0));
+  const totalMinutes = Math.floor(ms / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  countdown.textContent = `${formatNumber(days)} روز، ${formatNumber(hours)} ساعت و ${formatNumber(minutes)} دقیقه تا شروع جنگ`;
+}
 
 // ================================================
 // RENDER PLAYERS
@@ -541,6 +582,7 @@ function renderDashboard(state) {
 
   renderResources(state.resources || {});
   renderBuildings(state.buildings || {});
+  renderMilitary(state.military || {}, state.militaryPower || 0);
 }
 
 // ================================================
@@ -624,6 +666,39 @@ function renderBuildings(buildings) {
     container.appendChild(item);
   });
 }
+
+// ================================================
+// MILITARY DASHBOARD
+// ================================================
+
+function renderMilitary(military, power) {
+  $("militaryGuard").textContent = formatNumber(military.guard || 0);
+  $("militarySupport").textContent = formatNumber(military.support || 0);
+  $("militaryEngineering").textContent = formatNumber(military.engineering || 0);
+  $("militaryPower").textContent = formatNumber(power);
+}
+
+function recruitUnit(type, successMessage) {
+  emitAction("recruitUnit", type, result => {
+    if (result?.ok) {
+      showMessage("gameMessage", result.message || successMessage);
+    } else {
+      showMessage("gameMessage", result?.error || "استخدام نیرو انجام نشد.", true);
+    }
+  });
+}
+
+$("recruitGuardBtn").addEventListener("click", () => {
+  recruitUnit("guard", "گروه نگهبانی اضافه شد.");
+});
+
+$("recruitSupportBtn").addEventListener("click", () => {
+  recruitUnit("support", "واحد پشتیبانی اضافه شد.");
+});
+
+$("recruitEngineeringBtn").addEventListener("click", () => {
+  recruitUnit("engineering", "گروه مهندسی اضافه شد.");
+});
 
 // ================================================
 // GENERIC ECONOMY ACTION

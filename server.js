@@ -3,7 +3,7 @@
 
 // ==================================================
 // WORLD WAR - SERVER ENGINE
-// Version 3.0 - WAR TIME + MILITARY SYSTEM
+// Version 2.4 - SESSION RECOVERY
 // ==================================================
 
 const express = require("express");
@@ -64,104 +64,6 @@ const COUNTRIES = [
 ].map(([id, name, flag]) => ({ id, name, flag }));
 
 // ==================================================
-// MILITARY EQUIPMENT
-// ==================================================
-
-// امتیازها مخصوص سیستم بازی هستند و بیانگر توانایی واقعی نیستند.
-
-const EQUIPMENT = {
-  guard: {
-    name: "نیروی نگهبان",
-    icon: "🛡️",
-    price: 50,
-    attack: 5,
-    defense: 7,
-    era: 1,
-    description: "واحد پایه برای محافظت از کشور"
-  },
-
-  armored: {
-    name: "واحد زرهی",
-    icon: "🚙",
-    price: 120,
-    attack: 12,
-    defense: 9,
-    era: 1,
-    description: "افزایش قدرت کلی کشور"
-  },
-
-  fortification: {
-    name: "استحکامات دفاعی",
-    icon: "🏰",
-    price: 80,
-    attack: 0,
-    defense: 18,
-    era: 1,
-    description: "افزایش امتیاز دفاعی کشور"
-  },
-
-  logistics: {
-    name: "واحد پشتیبانی",
-    icon: "📦",
-    price: 100,
-    attack: 4,
-    defense: 8,
-    era: 1,
-    description: "تقویت توان پشتیبانی کشور"
-  },
-
-  reconnaissance: {
-    name: "واحد شناسایی",
-    icon: "🔭",
-    price: 150,
-    attack: 8,
-    defense: 5,
-    era: 2,
-    description: "افزایش امتیاز نظامی"
-  },
-
-  artillery: {
-    name: "واحد پشتیبانی سنگین",
-    icon: "🏗️",
-    price: 180,
-    attack: 15,
-    defense: 5,
-    era: 2,
-    description: "افزایش امتیاز حمله"
-  },
-
-  airFleet: {
-    name: "ناوگان هوایی",
-    icon: "✈️",
-    price: 300,
-    attack: 20,
-    defense: 10,
-    era: 3,
-    description: "افزایش قدرت حمله و دفاع"
-  },
-
-  navalFleet: {
-    name: "ناوگان دریایی",
-    icon: "🚢",
-    price: 280,
-    attack: 15,
-    defense: 17,
-    era: 3,
-    description: "افزایش توان دفاعی و حمله"
-  },
-
-  advancedDefense: {
-    name: "سامانه دفاع پیشرفته",
-    icon: "🔰",
-    price: 350,
-    attack: 2,
-    defense: 25,
-    era: 4,
-    description: "افزایش قابل توجه امتیاز دفاع"
-  }
-};
-
-// ==================================================
 // GAME STATE
 // ==================================================
 
@@ -194,75 +96,6 @@ function round2(value) {
 }
 
 // ==================================================
-// WAR SETTINGS
-// ==================================================
-
-function normalizeWarSettings(payload = {}, durationDays = 7) {
-  const mode = String(payload.warStartMode || "percent");
-
-  if (mode === "immediate") {
-    return {
-      warStartMode: "immediate",
-      warStartValue: 0
-    };
-  }
-
-  if (mode === "percent") {
-    const value = Number(payload.warStartValue ?? 60);
-
-    if (![20, 40, 60, 80].includes(value)) {
-      throw new Error("زمان شروع جنگ نامعتبر است.");
-    }
-
-    return {
-      warStartMode: "percent",
-      warStartValue: value
-    };
-  }
-
-  if (mode === "days") {
-    const value = Number(payload.warStartValue);
-
-    if (!Number.isInteger(value) || value < 1 || value > 365) {
-      throw new Error("تعداد روزهای صلح باید بین ۱ تا ۳۶۵ باشد.");
-    }
-
-    if (durationDays > 0 && value >= durationDays) {
-      throw new Error("زمان صلح باید کمتر از مدت کل بازی باشد.");
-    }
-
-    return {
-      warStartMode: "days",
-      warStartValue: value
-    };
-  }
-
-  throw new Error("روش تعیین زمان جنگ معتبر نیست.");
-}
-
-function calculateWarStart(room, startTime) {
-  if (room.warStartMode === "immediate") {
-    return new Date(startTime);
-  }
-
-  if (room.warStartMode === "percent") {
-    if (room.durationDays <= 0) {
-      throw new Error("برای بازی نامحدود باید تعداد روزهای صلح را تعیین کنی.");
-    }
-
-    const delay = room.durationDays *
-      DAY_MS *
-      room.warStartValue / 100;
-
-    return new Date(startTime.getTime() + delay);
-  }
-
-  return new Date(
-    startTime.getTime() + room.warStartValue * DAY_MS
-  );
-}
-
-// ==================================================
 // PLAYER DATA
 // ==================================================
 
@@ -285,6 +118,12 @@ function createPlayerData() {
       copper: 0,
       coal: 0,
       oil: 0
+    },
+
+    military: {
+      guard: 0,
+      support: 0,
+      engineering: 0
     },
 
     buildings: {
@@ -311,11 +150,7 @@ function createPlayerData() {
     },
 
     era: 1,
-    technology: 1,
-
-    military: {
-      equipment: {}
-    }
+    technology: 1
   };
 }
 
@@ -326,31 +161,24 @@ function normalizePlayerData(rawData) {
   const data = {
     ...defaults,
     ...raw,
-
     resources: {
       ...defaults.resources,
       ...(raw.resources || {})
     },
-
     buildings: {
       ...defaults.buildings,
       ...(raw.buildings || {})
     },
-
+    military: {
+      ...defaults.military,
+      ...(raw.military || {})
+    },
     economy: {
       ...defaults.economy,
       ...(raw.economy || {}),
       workers: {
         ...defaults.economy.workers,
         ...(raw.economy?.workers || {})
-      }
-    },
-
-    military: {
-      ...defaults.military,
-      ...(raw.military || {}),
-      equipment: {
-        ...(raw.military?.equipment || {})
       }
     }
   };
@@ -360,15 +188,9 @@ function normalizePlayerData(rawData) {
   data.food = Math.max(0, number(data.food, 100));
   data.money = number(data.money, 500);
   data.happiness = clamp(data.happiness, 0, 100);
-  data.era = clamp(data.era, 1, 5);
-  data.technology = Math.max(1, number(data.technology, 1));
   data.economy.taxRate = clamp(data.economy.taxRate, 5, 20);
-
-  for (const key of Object.keys(EQUIPMENT)) {
-    data.military.equipment[key] = Math.max(
-      0,
-      Math.floor(number(data.military.equipment[key], 0))
-    );
+  for (const key of Object.keys(data.military)) {
+    data.military[key] = Math.max(0, Math.floor(number(data.military[key])));
   }
 
   if (!data.economy.lastUpdatedAt) {
@@ -376,38 +198,6 @@ function normalizePlayerData(rawData) {
   }
 
   return data;
-}
-
-// ==================================================
-// MILITARY POWER
-// ==================================================
-
-function calculateMilitaryPower(data) {
-  data = normalizePlayerData(data);
-
-  let attack = 0;
-  let defense = 0;
-  let totalEquipment = 0;
-
-  for (const [key, item] of Object.entries(EQUIPMENT)) {
-    const count = number(data.military.equipment[key], 0);
-
-    attack += count * item.attack;
-    defense += count * item.defense;
-    totalEquipment += count;
-  }
-
-  const technologyBonus = Math.max(0, data.technology - 1) * 2;
-
-  attack += technologyBonus;
-  defense += technologyBonus;
-
-  return {
-    attack: Math.round(attack),
-    defense: Math.round(defense),
-    totalEquipment,
-    technologyBonus
-  };
 }
 
 // ==================================================
@@ -450,16 +240,16 @@ async function initializeDatabase() {
       ADD COLUMN IF NOT EXISTS ends_at TIMESTAMPTZ;
 
     ALTER TABLE rooms
-      ADD COLUMN IF NOT EXISTS war_start_mode TEXT NOT NULL DEFAULT 'percent';
+      ADD COLUMN IF NOT EXISTS war_start_ratio DOUBLE PRECISION NOT NULL DEFAULT 0.6;
 
     ALTER TABLE rooms
-      ADD COLUMN IF NOT EXISTS war_start_value INTEGER NOT NULL DEFAULT 60;
+      ADD COLUMN IF NOT EXISTS peace_days INTEGER NOT NULL DEFAULT 3;
 
     ALTER TABLE rooms
       ADD COLUMN IF NOT EXISTS war_starts_at TIMESTAMPTZ;
 
     ALTER TABLE rooms
-      ADD COLUMN IF NOT EXISTS war_status TEXT NOT NULL DEFAULT 'peace';
+      ADD COLUMN IF NOT EXISTS war_started_at TIMESTAMPTZ;
   `);
 
   const savedRooms = await pool.query("SELECT * FROM rooms");
@@ -480,10 +270,10 @@ async function initializeDatabase() {
       durationDays: number(row.duration_days, 0),
       startedAt: row.started_at,
       endsAt: row.ends_at,
-      warStartMode: row.war_start_mode || "percent",
-      warStartValue: number(row.war_start_value, 60),
+      warStartRatio: number(row.war_start_ratio, 0.6),
+      peaceDays: number(row.peace_days, 3),
       warStartsAt: row.war_starts_at,
-      warStatus: row.war_status || "peace",
+      warStartedAt: row.war_started_at,
       players: new Map()
     };
 
@@ -497,20 +287,22 @@ async function initializeDatabase() {
       });
     }
 
+    // Restore a war timer for rooms created by an older server version.
+    if (room.status === "development" && !room.warStartsAt && room.startedAt) {
+      const oldStart = new Date(room.startedAt).getTime();
+      const peaceMs = room.durationDays > 0
+        ? room.durationDays * DAY_MS * room.warStartRatio
+        : room.peaceDays * DAY_MS;
+      room.warStartsAt = new Date(oldStart + peaceMs);
+    }
+
+    // Apply economy time and war transitions that passed while the server was offline.
     if (room.status === "development") {
-      advanceRoomEconomy(room);
-
-      if (
-        room.warStartsAt &&
-        Date.now() >= new Date(room.warStartsAt).getTime()
-      ) {
-        room.warStatus = "war";
+      advanceRoomEconomy(room, Date.now());
+      if (!room.warStartedAt && room.warStartsAt && Date.now() >= new Date(room.warStartsAt).getTime()) {
+        room.warStartedAt = new Date(room.warStartsAt);
       }
-
-      if (
-        room.endsAt &&
-        Date.now() >= new Date(room.endsAt).getTime()
-      ) {
+      if (room.endsAt && Date.now() >= new Date(room.endsAt).getTime()) {
         room.status = "ended";
       }
     }
@@ -531,8 +323,7 @@ async function saveRoom(room) {
     INSERT INTO rooms
       (code, owner_id, capacity, status,
        duration_days, started_at, ends_at,
-       war_start_mode, war_start_value,
-       war_starts_at, war_status)
+       war_start_ratio, peace_days, war_starts_at, war_started_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
     ON CONFLICT(code) DO UPDATE SET
       owner_id = EXCLUDED.owner_id,
@@ -541,10 +332,10 @@ async function saveRoom(room) {
       duration_days = EXCLUDED.duration_days,
       started_at = EXCLUDED.started_at,
       ends_at = EXCLUDED.ends_at,
-      war_start_mode = EXCLUDED.war_start_mode,
-      war_start_value = EXCLUDED.war_start_value,
+      war_start_ratio = EXCLUDED.war_start_ratio,
+      peace_days = EXCLUDED.peace_days,
       war_starts_at = EXCLUDED.war_starts_at,
-      war_status = EXCLUDED.war_status
+      war_started_at = EXCLUDED.war_started_at
   `, [
     room.code,
     room.ownerId,
@@ -553,10 +344,10 @@ async function saveRoom(room) {
     room.durationDays,
     room.startedAt,
     room.endsAt,
-    room.warStartMode,
-    room.warStartValue,
-    room.warStartsAt,
-    room.warStatus
+    room.warStartRatio ?? 0.6,
+    room.peaceDays ?? 3,
+    room.warStartsAt ?? null,
+    room.warStartedAt ?? null
   ]);
 
   for (const player of room.players.values()) {
@@ -670,15 +461,19 @@ function advancePlayerEconomy(data, targetTime) {
   const b = data.buildings;
   const workers = calculateWorkers(data);
 
+  // 1. Farm production: wheat.
   const farmWorkers = workers.farms || 0;
   r.wheat += farmWorkers * 4 * elapsedHours;
 
+  // 2. Lumber production: wood.
   const lumberWorkers = workers.lumbermills || 0;
   r.wood += lumberWorkers * 3.5 * elapsedHours;
 
+  // 3. Mine production: stone.
   const mineWorkers = workers.mines || 0;
   r.stone += mineWorkers * 2.5 * elapsedHours;
 
+  // 4. Mill: wheat becomes flour.
   const millWorkers = workers.mills || 0;
   if (millWorkers > 0) {
     const possibleFlour = millWorkers * 2 * elapsedHours;
@@ -688,6 +483,7 @@ function advancePlayerEconomy(data, targetTime) {
     r.flour += flourMade;
   }
 
+  // 5. Bakery: flour becomes food.
   const bakeryWorkers = workers.bakeries || 0;
   if (bakeryWorkers > 0) {
     const possibleFood = bakeryWorkers * 3 * elapsedHours;
@@ -697,6 +493,7 @@ function advancePlayerEconomy(data, targetTime) {
     data.food += foodMade;
   }
 
+  // 6. Sawmill: wood becomes planks.
   const sawmillWorkers = workers.sawmills || 0;
   if (sawmillWorkers > 0) {
     const possiblePlanks = sawmillWorkers * 2 * elapsedHours;
@@ -706,9 +503,11 @@ function advancePlayerEconomy(data, targetTime) {
     r.planks += planksMade;
   }
 
+  // 7. Food consumption.
   const foodNeeded = data.population * 0.5 * elapsedHours;
+  const foodAvailable = data.food;
 
-  if (data.food >= foodNeeded) {
+  if (foodAvailable >= foodNeeded) {
     data.food -= foodNeeded;
 
     if (data.food > data.population * 5) {
@@ -716,9 +515,11 @@ function advancePlayerEconomy(data, targetTime) {
     }
   } else {
     data.food = 0;
-    data.happiness -= 1.5 * elapsedHours;
+    const shortageHours = elapsedHours;
+    data.happiness -= 1.5 * shortageHours;
   }
 
+  // 8. Taxes and building maintenance.
   const taxRate = clamp(data.economy.taxRate, 5, 20);
   const taxIncome = data.population * taxRate * 0.05 * elapsedHours;
 
@@ -733,18 +534,26 @@ function advancePlayerEconomy(data, targetTime) {
     number(b.warehouses);
 
   const maintenance = buildingCount * 0.15 * elapsedHours;
+  const military = data.military || {};
+  const militaryUpkeepPerHour =
+    number(military.guard) * 1.5 / 24 +
+    number(military.support) * 2.5 / 24 +
+    number(military.engineering) * 1 / 24;
+  const militaryUpkeep = militaryUpkeepPerHour * elapsedHours;
 
-  data.money += taxIncome - maintenance;
+  data.money += taxIncome - maintenance - militaryUpkeep;
 
   if (data.money < 0) {
     data.money = 0;
     data.happiness -= 0.2 * elapsedHours;
   }
 
+  // 9. Tax impact on happiness.
   if (taxRate > 15) {
     data.happiness -= (taxRate - 15) * 0.04 * elapsedHours;
   }
 
+  // 10. Housing and population growth.
   if (data.population > data.housing) {
     data.happiness -= 0.5 * elapsedHours;
   }
@@ -757,11 +566,7 @@ function advancePlayerEconomy(data, targetTime) {
   ) {
     data.economy.growthProgress += elapsedHours;
 
-    while (
-      data.economy.growthProgress >= 24 &&
-      data.population < data.housing &&
-      data.population < 50
-    ) {
+    while (data.economy.growthProgress >= 24 && data.population < data.housing && data.population < 50) {
       data.economy.growthProgress -= 24;
       data.population += 1;
       data.food = Math.max(0, data.food - 5);
@@ -931,84 +736,87 @@ async function buildEconomicBuilding(socket, type, callback = () => {}) {
 }
 
 // ==================================================
-// BUY MILITARY EQUIPMENT
+// ABSTRACT MILITARY SYSTEM
 // ==================================================
 
-async function buyMilitaryEquipment(socket, payload = {}, callback = () => {}) {
+const MILITARY_UNITS = {
+  guard: {
+    title: "گروه نگهبانی",
+    money: 80,
+    food: 10,
+    iron: 0,
+    wood: 0,
+    power: 5,
+    upkeep: 1.5
+  },
+  support: {
+    title: "واحد پشتیبانی",
+    money: 120,
+    food: 8,
+    iron: 5,
+    wood: 0,
+    power: 8,
+    upkeep: 2.5
+  },
+  engineering: {
+    title: "گروه مهندسی",
+    money: 100,
+    food: 6,
+    iron: 0,
+    wood: 15,
+    power: 4,
+    upkeep: 1
+  }
+};
+
+function militaryPower(data) {
+  const m = data.military || {};
+  return Math.round(
+    number(m.guard) * MILITARY_UNITS.guard.power +
+    number(m.support) * MILITARY_UNITS.support.power +
+    number(m.engineering) * MILITARY_UNITS.engineering.power
+  );
+}
+
+async function recruitMilitaryUnit(socket, type, callback = () => {}) {
   try {
     const session = socketPlayers.get(socket.id);
-
-    if (!session) {
-      return callback({ error: "ابتدا وارد لابی شو." });
-    }
-
-    const room = rooms.get(session.roomCode);
-    const player = room?.players.get(session.playerId);
+    const room = rooms.get(session?.roomCode);
+    const player = room?.players.get(session?.playerId);
 
     if (!player || room.status !== "development") {
-      return callback({ error: "خرید تجهیزات فعلاً ممکن نیست." });
+      return callback({ error: "استخدام نیرو فقط در بازی فعال امکان‌پذیر است." });
     }
 
     advanceRoomEconomy(room);
-
     if (room.status !== "development") {
       await saveRoom(room);
       refreshRoom(room);
       return callback({ error: "زمان بازی به پایان رسیده است." });
     }
 
-    const equipmentId = String(payload.id || "");
-    const quantity = Number(payload.quantity ?? 1);
+    const unit = MILITARY_UNITS[type];
+    if (!unit) return callback({ error: "نوع نیرو معتبر نیست." });
 
-    const item = EQUIPMENT[equipmentId];
-
-    if (!item) {
-      return callback({ error: "تجهیزات انتخاب‌شده معتبر نیست." });
+    const d = player.data;
+    const r = d.resources;
+    if (d.money < unit.money || d.food < unit.food || r.iron < unit.iron || r.wood < unit.wood) {
+      return callback({ error: "برای استخدام این نیرو، پول یا منابع کافی نداری." });
     }
 
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 100
-    ) {
-      return callback({ error: "تعداد خرید باید بین ۱ تا ۱۰۰ باشد." });
-    }
-
-    if (player.data.era < item.era) {
-      return callback({
-        error: `برای خرید این مورد باید به ${item.era} برسید.`
-      });
-    }
-
-    const totalPrice = item.price * quantity;
-
-    if (player.data.money < totalPrice) {
-      return callback({ error: "موجودی خزانه کافی نیست." });
-    }
-
-    player.data.money = round2(player.data.money - totalPrice);
-
-    player.data.military.equipment[equipmentId] =
-      number(player.data.military.equipment[equipmentId]) + quantity;
-
-    const power = calculateMilitaryPower(player.data);
+    d.money -= unit.money;
+    d.food -= unit.food;
+    r.iron -= unit.iron;
+    r.wood -= unit.wood;
+    d.military[type] = number(d.military[type]) + 1;
 
     await saveRoom(room);
     refreshRoom(room);
-
-    callback({
-      ok: true,
-      message: `${formatEquipmentQuantity(quantity)} عدد ${item.name} خریداری شد.`,
-      militaryPower: power
-    });
+    callback({ ok: true, message: `${unit.title} به مجموعه نیروهای کشور اضافه شد.` });
   } catch (error) {
-    console.error("Military purchase error:", error);
-    callback({ error: "خرید تجهیزات ناموفق بود." });
+    console.error("Military recruit error:", error);
+    callback({ error: "استخدام نیرو انجام نشد." });
   }
-}
-
-function formatEquipmentQuantity(value) {
-  return Number(value).toLocaleString("fa-IR");
 }
 
 // ==================================================
@@ -1017,23 +825,11 @@ function formatEquipmentQuantity(value) {
 
 function publicRoom(room) {
   let remainingMs = null;
-  let warRemainingMs = null;
 
   if (room.endsAt && room.status === "development") {
     remainingMs = Math.max(
       0,
       new Date(room.endsAt).getTime() - Date.now()
-    );
-  }
-
-  if (
-    room.warStartsAt &&
-    room.warStatus === "peace" &&
-    room.status === "development"
-  ) {
-    warRemainingMs = Math.max(
-      0,
-      new Date(room.warStartsAt).getTime() - Date.now()
     );
   }
 
@@ -1046,12 +842,14 @@ function publicRoom(room) {
     startedAt: room.startedAt,
     endsAt: room.endsAt,
     remainingMs,
-
-    warStartMode: room.warStartMode,
-    warStartValue: room.warStartValue,
+    warStartRatio: room.warStartRatio ?? 0.6,
+    peaceDays: room.peaceDays ?? 3,
     warStartsAt: room.warStartsAt,
-    warStatus: room.warStatus,
-    warRemainingMs,
+    warStartedAt: room.warStartedAt,
+    warRemainingMs: room.warStartsAt && !room.warStartedAt && room.status === "development"
+      ? Math.max(0, new Date(room.warStartsAt).getTime() - Date.now())
+      : 0,
+    warPhase: room.status !== "development" ? room.status : (room.warStartedAt ? "war" : "peace"),
 
     players: [...room.players.values()].map(p => ({
       id: p.id,
@@ -1066,24 +864,16 @@ function sendPrivateStates(room) {
   for (const player of room.players.values()) {
     if (!player.socketId) continue;
 
-    const militaryPower = calculateMilitaryPower(player.data);
-
     io.to(player.socketId).emit("privateState", {
       playerId: player.id,
       country: COUNTRIES.find(c => c.id === player.countryId) || null,
       durationDays: room.durationDays,
       startedAt: room.startedAt,
       endsAt: room.endsAt,
-
-      warStatus: room.warStatus,
       warStartsAt: room.warStartsAt,
-      warRemainingMs: room.warStartsAt && room.warStatus === "peace"
-        ? Math.max(0, new Date(room.warStartsAt).getTime() - Date.now())
-        : 0,
-
-      military: player.data.military,
-      militaryPower,
-
+      warStartedAt: room.warStartedAt,
+      warPhase: room.status !== "development" ? room.status : (room.warStartedAt ? "war" : "peace"),
+      militaryPower: militaryPower(player.data),
       ...player.data
     });
   }
@@ -1095,57 +885,7 @@ function refreshRoom(room) {
 }
 
 // ==================================================
-// WAR START AND GAME DEADLINE CHECK
-// ==================================================
-
-async function checkGameDeadlines() {
-  for (const room of rooms.values()) {
-    if (room.status !== "development") continue;
-
-    try {
-      let changed = false;
-
-      if (
-        room.warStatus === "peace" &&
-        room.warStartsAt &&
-        Date.now() >= new Date(room.warStartsAt).getTime()
-      ) {
-        room.warStatus = "war";
-        changed = true;
-
-        console.log("War started:", room.code);
-        io.to(room.code).emit("warStarted", {
-          message: "دوره صلح به پایان رسید؛ جنگ آغاز شد!",
-          warStartsAt: room.warStartsAt
-        });
-      }
-
-      if (
-        room.endsAt &&
-        Date.now() >= new Date(room.endsAt).getTime()
-      ) {
-        advanceRoomEconomy(room);
-
-        if (room.status !== "ended") {
-          room.status = "ended";
-          changed = true;
-        }
-
-        console.log("Game ended:", room.code);
-      }
-
-      if (changed) {
-        await saveRoom(room);
-        refreshRoom(room);
-      }
-    } catch (error) {
-      console.error("Game deadline error:", error);
-    }
-  }
-}
-
-// ==================================================
-// ECONOMY TIMER
+// GAME DEADLINE AND ECONOMY TIMERS
 // ==================================================
 
 async function runEconomyUpdate() {
@@ -1166,7 +906,41 @@ async function runEconomyUpdate() {
 }
 
 setInterval(runEconomyUpdate, 60 * 1000);
-setInterval(checkGameDeadlines, 5000);
+
+// Check game deadlines more frequently than the economy update.
+async function checkGameDeadlines() {
+  const now = Date.now();
+
+  for (const room of rooms.values()) {
+    if (room.status !== "development") continue;
+
+    let changed = false;
+
+    try {
+      if (!room.warStartedAt && room.warStartsAt && now >= new Date(room.warStartsAt).getTime()) {
+        room.warStartedAt = new Date(room.warStartsAt);
+        changed = true;
+        console.log("War period started:", room.code);
+      }
+
+      if (room.endsAt && now >= new Date(room.endsAt).getTime()) {
+        advanceRoomEconomy(room, new Date(room.endsAt).getTime());
+        room.status = "ended";
+        changed = true;
+        console.log("Game ended:", room.code);
+      }
+
+      if (changed) {
+        await saveRoom(room);
+        refreshRoom(room);
+      }
+    } catch (error) {
+      console.error("Game deadline / war timer error:", error);
+    }
+  }
+}
+
+setInterval(checkGameDeadlines, 15000);
 
 // ==================================================
 // SOCKET.IO
@@ -1176,7 +950,7 @@ io.on("connection", socket => {
   console.log("Player connected:", socket.id);
 
   // -----------------------------------------------
-  // RESUME SESSION
+  // RESUME EXISTING PLAYER SESSION
   // -----------------------------------------------
 
   socket.on("resumeSession", async (requestedPlayerId, callback = () => {}) => {
@@ -1210,13 +984,14 @@ io.on("connection", socket => {
         });
       }
 
+      // Replace an older connection without allowing its disconnect
+      // handler to mark the new connection as offline.
       const previousSocketId = matchedPlayer.socketId;
 
       if (previousSocketId && previousSocketId !== socket.id) {
         socketPlayers.delete(previousSocketId);
 
         const previousSocket = io.sockets.sockets.get(previousSocketId);
-
         if (previousSocket) {
           previousSocket.disconnect(true);
         }
@@ -1234,7 +1009,6 @@ io.on("connection", socket => {
         advanceRoomEconomy(matchedRoom);
       }
 
-      await checkGameDeadlines();
       await saveRoom(matchedRoom);
       refreshRoom(matchedRoom);
 
@@ -1245,9 +1019,15 @@ io.on("connection", socket => {
         status: matchedRoom.status,
         durationDays: matchedRoom.durationDays
       });
+
+      console.log(
+        "Player session resumed:",
+        matchedPlayer.id,
+        "in room:",
+        matchedRoom.code
+      );
     } catch (error) {
       console.error("Resume session error:", error);
-
       callback({
         ok: false,
         error: "بازیابی نشست ناموفق بود. دوباره تلاش کن."
@@ -1267,6 +1047,8 @@ io.on("connection", socket => {
 
       const capacity = number(payload.capacity, 10);
       const durationDays = number(payload.durationDays, 7);
+      const warStartRatio = number(payload.warStartRatio, 0.6);
+      const peaceDays = Math.floor(number(payload.peaceDays, 3));
 
       if (!name) {
         return callback({ error: "نام بازیکن را وارد کن." });
@@ -1280,25 +1062,18 @@ io.on("connection", socket => {
         return callback({ error: "مدت بازی نامعتبر است." });
       }
 
-      let warSettings;
-
-      try {
-        warSettings = normalizeWarSettings(payload, durationDays);
-      } catch (error) {
-        return callback({ error: error.message });
+      if (![0, 0.2, 0.4, 0.6, 0.8].includes(warStartRatio)) {
+        return callback({ error: "زمان شروع جنگ نامعتبر است." });
       }
 
-      if (durationDays === 0 && warSettings.warStartMode === "percent") {
-        return callback({
-          error: "برای بازی نامحدود باید تعداد روزهای صلح را مشخص کنی."
-        });
+      if (peaceDays < 1 || peaceDays > 365) {
+        return callback({ error: "مدت صلح باید بین ۱ تا ۳۶۵ روز باشد." });
       }
 
       const playerId = makeId();
       await registerPlayer(playerId, name);
 
       let code;
-
       do {
         code = makeCode();
       } while (rooms.has(code));
@@ -1311,12 +1086,10 @@ io.on("connection", socket => {
         durationDays,
         startedAt: null,
         endsAt: null,
-
-        warStartMode: warSettings.warStartMode,
-        warStartValue: warSettings.warStartValue,
+        warStartRatio,
+        peaceDays,
         warStartsAt: null,
-        warStatus: "peace",
-
+        warStartedAt: null,
         players: new Map()
       };
 
@@ -1344,8 +1117,8 @@ io.on("connection", socket => {
         code,
         playerId,
         durationDays,
-        warStartMode: room.warStartMode,
-        warStartValue: room.warStartValue
+        warStartRatio,
+        peaceDays
       });
     } catch (error) {
       console.error("Create lobby error:", error);
@@ -1410,9 +1183,7 @@ io.on("connection", socket => {
         ok: true,
         code,
         playerId,
-        durationDays: room.durationDays,
-        warStartMode: room.warStartMode,
-        warStartValue: room.warStartValue
+        durationDays: room.durationDays
       });
     } catch (error) {
       console.error("Join lobby error:", error);
@@ -1507,16 +1278,16 @@ io.on("connection", socket => {
 
       room.status = "development";
       room.startedAt = startTime;
-
       room.endsAt = room.durationDays > 0
         ? new Date(startTime.getTime() + room.durationDays * DAY_MS)
         : null;
 
-      room.warStartsAt = calculateWarStart(room, startTime);
+      const peaceDurationMs = room.durationDays > 0
+        ? room.durationDays * DAY_MS * (room.warStartRatio ?? 0.6)
+        : (room.peaceDays ?? 3) * DAY_MS;
 
-      room.warStatus = room.warStartMode === "immediate"
-        ? "war"
-        : "peace";
+      room.warStartsAt = new Date(startTime.getTime() + peaceDurationMs);
+      room.warStartedAt = peaceDurationMs <= 0 ? startTime : null;
 
       for (const player of room.players.values()) {
         player.data = normalizePlayerData(player.data);
@@ -1527,24 +1298,17 @@ io.on("connection", socket => {
       await saveRoom(room);
       refreshRoom(room);
 
-      if (room.warStatus === "war") {
-        io.to(room.code).emit("warStarted", {
-          message: "جنگ از ابتدای بازی فعال شد!",
-          warStartsAt: room.warStartsAt
-        });
-      }
-
       callback({
         ok: true,
         startedAt: room.startedAt,
         endsAt: room.endsAt,
         durationDays: room.durationDays,
         warStartsAt: room.warStartsAt,
-        warStatus: room.warStatus
+        warStartedAt: room.warStartedAt
       });
     } catch (error) {
       console.error("Start game error:", error);
-      callback({ error: error.message || "شروع بازی ناموفق بود." });
+      callback({ error: "شروع بازی ناموفق بود." });
     }
   });
 
@@ -1578,6 +1342,14 @@ io.on("connection", socket => {
 
   socket.on("buildWarehouse", callback =>
     buildEconomicBuilding(socket, "warehouse", callback)
+  );
+
+  // -----------------------------------------------
+  // RECRUIT ABSTRACT MILITARY UNITS
+  // -----------------------------------------------
+
+  socket.on("recruitUnit", (type, callback) =>
+    recruitMilitaryUnit(socket, type, callback)
   );
 
   // -----------------------------------------------
@@ -1663,7 +1435,7 @@ io.on("connection", socket => {
       });
     } catch (error) {
       console.error("Tax error:", error);
-      callback({ error: "تغییر مالیات ناموفق بود." });
+      callback({ error: "تغییر نرخ مالیات ناموفق بود." });
     }
   });
 
@@ -1693,10 +1465,7 @@ io.on("connection", socket => {
         return callback({ error: "طلای کافی نداری." });
       }
 
-      if (
-        player.data.resources.iron + 10 >
-        player.data.economy.storageCapacity
-      ) {
+      if (player.data.resources.iron + 10 > player.data.economy.storageCapacity) {
         return callback({ error: "ظرفیت انبار برای آهن کافی نیست." });
       }
 
@@ -1712,14 +1481,6 @@ io.on("connection", socket => {
       callback({ error: "خرید انجام نشد." });
     }
   });
-
-  // -----------------------------------------------
-  // MILITARY EQUIPMENT PURCHASE
-  // -----------------------------------------------
-
-  socket.on("buyEquipment", (payload, callback) =>
-    buyMilitaryEquipment(socket, payload, callback)
-  );
 
   // -----------------------------------------------
   // LEAVE LOBBY
@@ -1783,6 +1544,7 @@ io.on("connection", socket => {
     const room = rooms.get(session.roomCode);
     const player = room?.players.get(session.playerId);
 
+    // A replaced old socket must never clear the newer active socket.
     if (player && player.socketId === socket.id) {
       player.socketId = null;
 
@@ -1812,7 +1574,7 @@ app.get("/health", async (req, res) => {
       ok: true,
       game: "WORLD WAR",
       database: "connected",
-      version: "3.0"
+      version: "2.4"
     });
   } catch (error) {
     res.status(500).json({
@@ -1824,15 +1586,6 @@ app.get("/health", async (req, res) => {
 
 app.get("/api/countries", (req, res) => {
   res.json(COUNTRIES);
-});
-
-app.get("/api/equipment", (req, res) => {
-  res.json(
-    Object.entries(EQUIPMENT).map(([id, item]) => ({
-      id,
-      ...item
-    }))
-  );
 });
 
 // ==================================================

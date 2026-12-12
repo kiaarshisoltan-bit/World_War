@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -64,7 +63,25 @@
         <option value="0">بدون محدودیت زمانی</option>
       </select>
 
-      <p class="muted">مدت بازی پس از شروع محاسبه می‌شود و برای تمام بازیکنان یکسان است.</p>
+      <label for="warStartRatio">زمان شروع جنگ (درصد از مدت بازی)</label>
+      <select id="warStartRatio">
+        <option value="0">فوری (از ابتدا)</option>
+        <option value="0.2">بعد از ۲۰٪</option>
+        <option value="0.4">بعد از ۴۰٪</option>
+        <option value="0.6" selected>بعد از ۶۰٪</option>
+        <option value="0.8">بعد از ۸۰٪</option>
+      </select>
+
+      <label for="peaceDays">مدت صلح (برای بازی نامحدود، روز)</label>
+      <select id="peaceDays">
+        <option value="1">۱ روز</option>
+        <option value="3" selected>۳ روز</option>
+        <option value="7">۷ روز</option>
+        <option value="14">۱۴ روز</option>
+        <option value="30">۳۰ روز</option>
+      </select>
+
+      <p class="muted">مدت بازی پس از شروع محاسبه می‌شود و برای تمام بازیکنان یکسان است. تنظیمات جنگ فقط هنگام ساخت لابی اعمال می‌شود.</p>
 
       <button id="createBtn" class="primary">ساخت لابی جدید</button>
 
@@ -168,6 +185,10 @@
         <span>وضعیت زمان</span>
         <strong id="gameTimeStatus">در حال اجرا</strong>
       </div>
+      <div class="info-row">
+        <span>وضعیت جنگ</span>
+        <strong id="warInfo">در حال بررسی...</strong>
+      </div>
     </div>
 
     <div class="stats-grid">
@@ -201,153 +222,44 @@
       <h3>📊 وضعیت نیروی کار</h3>
       <div class="info-row">
         <span>نیروی کار قابل استفاده</span>
-        <strong id="availableWorkers">۰</strong>
+        <strong id="workersAvailable">۰</strong>
       </div>
       <div class="info-row">
         <span>نیروی کار مشغول</span>
-        <strong id="employedWorkers">۰</strong>
-      </div>
-      <div class="info-row">
-        <span>نیروی کار آزاد</span>
-        <strong id="freeWorkers">۰</strong>
-      </div>
-      <p class="muted">هر ساختمان برای تولید به نیروی کار نیاز دارد. اگر نیروی کار کافی نباشد، تولید آن کاهش می‌یابد.</p>
-    </div>
-
-    <div class="panel">
-      <h3>💰 مالیات و خزانه</h3>
-      <div class="info-row">
-        <span>نرخ مالیات</span>
-        <strong id="taxRateLabel">۱۰٪</strong>
-      </div>
-      <label for="taxRateSelect">تعیین نرخ مالیات</label>
-      <select id="taxRateSelect">
-        <option value="5">۵ درصد</option>
-        <option value="10" selected>۱۰ درصد</option>
-        <option value="15">۱۵ درصد</option>
-        <option value="20">۲۰ درصد</option>
-      </select>
-      <button id="setTaxBtn" class="secondary">ثبت نرخ مالیات</button>
-      <p class="muted">مالیات بیشتر درآمد را افزایش می‌دهد، اما می‌تواند رضایت مردم را کاهش دهد.</p>
-      <div class="info-row">
-        <span>ظرفیت انبار</span>
-        <strong id="storageCapacity">۵۰۰</strong>
+        <strong id="workersEmployed">۰</strong>
       </div>
     </div>
 
     <div class="panel">
-      <h3>📦 منابع کشور</h3>
-      <div id="resourceList" class="resource-grid"></div>
+      <h3>🏗️ ساختمان‌ها</h3>
+      <div id="buildingsList"></div>
+      <!-- دکمه‌های ساخت را اینجا اضافه کن یا از نسخه قبلی کپی کن -->
     </div>
 
     <div class="panel">
-      <h3>🏛️ ساختمان‌های کشور</h3>
-      <div id="buildingList" class="resource-grid"></div>
+      <h3>⚔️ ارتش</h3>
+      <div id="militaryList"></div>
     </div>
 
     <div class="panel">
-      <h3>🏗️ توسعه و ساخت‌وساز</h3>
-      <p class="muted">ساختمان‌ها برای فعالیت به منابع و نیروی کار نیاز دارند.</p>
+      <h3>💰 مالیات و تجارت</h3>
+      <label for="taxRate">نرخ مالیات (٪)</label>
+      <input id="taxRate" type="number" min="5" max="20" value="10">
+      <button id="setTaxBtn" class="secondary">اعمال مالیات</button>
 
-      <div class="action-card">
-        <div>
-          <strong>🌾 مزرعه</strong>
-          <p>هزینه: ۳۰ چوب و ۲۰ سنگ | تولید گندم</p>
-        </div>
-        <button id="buildFarmBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>🪵 کارخانه چوب‌بری</strong>
-          <p>هزینه: ۲۵ چوب و ۱۰ سنگ | تولید چوب</p>
-        </div>
-        <button id="buildLumbermillBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>⛏️ معدن سنگ</strong>
-          <p>هزینه: ۳۰ چوب و ۲۵ سنگ | تولید سنگ</p>
-        </div>
-        <button id="buildMineBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>⚙️ آسیاب</strong>
-          <p>هزینه: ۴۰ چوب و ۲۵ سنگ | تبدیل گندم به آرد</p>
-        </div>
-        <button id="buildMillBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>🍞 نانوایی</strong>
-          <p>هزینه: ۳۵ چوب و ۲۰ سنگ | تبدیل آرد به غذا</p>
-        </div>
-        <button id="buildBakeryBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>🪚 اره‌خانه</strong>
-          <p>هزینه: ۳۵ چوب و ۲۰ سنگ | تبدیل چوب به تخته</p>
-        </div>
-        <button id="buildSawmillBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>🏠 خانه</strong>
-          <p>هزینه: ۲۰ چوب و ۱۵ سنگ | افزایش ظرفیت مسکن به‌اندازه ۵ نفر</p>
-        </div>
-        <button id="buildHouseBtn" class="secondary">ساخت</button>
-      </div>
-
-      <div class="action-card">
-        <div>
-          <strong>🏬 انبار</strong>
-          <p>هزینه: ۵۰ چوب و ۴۰ سنگ | افزایش ظرفیت انبار به‌اندازه ۵۰۰</p>
-        </div>
-        <button id="buildWarehouseBtn" class="secondary">ساخت</button>
-      </div>
+      <button id="buyIronBtn" class="secondary">خرید آهن (۲۰ طلا → ۱۰ آهن)</button>
     </div>
 
-    <div class="panel">
-      <h3>🛒 تجارت و خرید منابع</h3>
-      <div class="action-card">
-        <div>
-          <strong>خرید آهن</strong>
-          <p>۲۰ طلا پرداخت کن و ۱۰ آهن دریافت کن.</p>
-        </div>
-        <button id="buyIronBtn" class="secondary">خرید</button>
-      </div>
-      <p id="gameMessage" class="message"></p>
-    </div>
+    <p id="gameMessage" class="message"></p>
 
     <button id="backHomeBtn" class="danger">خروج از بازی</button>
   </section>
 
 </main>
 
-<footer>
-  WORLD WAR © 2026
-  <br>
-  <small>بازی راهبردی آنلاین</small>
-</footer>
-
-<!-- کتابخانه نقشه باید قبل از map.js بارگذاری شود -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<!-- اتصال Socket.IO -->
 <script src="/socket.io/socket.io.js"></script>
-
-<!-- نسخه جدید فایل اصلی بازی -->
-<script src="/game.js?v=2.6"></script>
-
-<!-- فایل نقشه -->
-<script src="/map.js?v=2.5"></script>
-
+<script src="/game.js"></script>
+<script src="/map.js"></script>
 </body>
 </html>
